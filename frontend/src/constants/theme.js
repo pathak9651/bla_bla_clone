@@ -1,0 +1,35 @@
+export const theme = {
+  colors: {
+    background: "#ffffff",
+    border: "#eaecf0",
+    borderStrong: "#d6e4ff",
+    muted: "#667085",
+    primary: "#155eef",
+    primarySoft: "#e8f1ff",
+    surface: "#f2f4f7",
+    input: "#f8fafc",
+    card: "#f8fafc",
+    cardAccent: "#f5f9ff",
+    text: "#101828",
+    white: "#ffffff",
+    error: "#b42318",
+    success: "#12b76a",
+    purple: "#6941c6",
+  },
+  radius: {
+    card: 12,
+    input: 8,
+    pill: 24,
+  },
+  spacing: {
+    large: 24,
+    medium: 16,
+    small: 8,
+    top: 28,
+  },
+  typography: {
+    body: 14,
+    heading: 28,
+    label: 12,
+  },
+};
