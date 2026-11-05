@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from "../services/api";
 import { theme } from "../constants/theme";
 
-export default function NotificationCenter({ onNotificationPress, token }) {
+export default function NotificationCenter({ onNotificationPress, onSupportNotification, token }) {
   const [visible, setVisible] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [error, setError] = useState("");
@@ -21,6 +21,8 @@ export default function NotificationCenter({ onNotificationPress, token }) {
   // Refresh notifications when the signed-in account changes.
   useEffect(() => {
     load();
+    const interval = setInterval(load, 15000);
+    return () => clearInterval(interval);
   }, [token]);
 
   async function open() {
@@ -39,7 +41,11 @@ export default function NotificationCenter({ onNotificationPress, token }) {
         )
       );
       setVisible(false);
-      onNotificationPress?.(notification);
+      if (notification.type === "support_message") {
+        onSupportNotification?.(notification);
+      } else {
+        onNotificationPress?.(notification);
+      }
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -60,6 +66,9 @@ export default function NotificationCenter({ onNotificationPress, token }) {
   }
 
   const unread = notifications.filter((item) => !item.read_at).length;
+  const supportNotification = notifications.find(
+    (item) => item.type === "support_message" && !item.read_at
+  );
   return (
     <>
       <Pressable
@@ -78,6 +87,16 @@ export default function NotificationCenter({ onNotificationPress, token }) {
           </View>
         ) : null}
       </Pressable>
+      {supportNotification ? (
+        <Pressable
+          accessibilityLabel="Open new support message"
+          onPress={() => read(supportNotification)}
+          style={styles.supportShortcut}
+        >
+          <MaterialCommunityIcons color={theme.colors.white} name="chat-processing-outline" size={24} />
+          <View style={styles.supportDot} />
+        </Pressable>
+      ) : null}
       <Modal
         animationType="slide"
         onRequestClose={() => setVisible(false)}
@@ -138,4 +157,32 @@ const styles = StyleSheet.create({
   date: { color: theme.colors.muted, fontSize: 11, marginTop: 5 },
   empty: { color: theme.colors.muted, padding: theme.spacing.large, textAlign: "center" },
   error: { color: theme.colors.error, marginVertical: theme.spacing.small },
+  supportShortcut: {
+    alignItems: "center",
+    backgroundColor: theme.colors.primary,
+    borderRadius: 28,
+    bottom: 88,
+    elevation: 6,
+    height: 56,
+    justifyContent: "center",
+    position: "absolute",
+    right: 20,
+    shadowColor: "#000",
+    shadowOffset: { height: 3, width: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    width: 56,
+    zIndex: 20,
+  },
+  supportDot: {
+    backgroundColor: theme.colors.error,
+    borderColor: theme.colors.white,
+    borderRadius: 6,
+    borderWidth: 2,
+    height: 12,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    width: 12,
+  },
 });

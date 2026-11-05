@@ -1,7 +1,9 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const pool = require("../database/pool");
 const { jwtExpiresIn, jwtSecret } = require("../config/env");
+const { isSmtpConfigured, sendPasswordResetOtp } = require("../services/emailService");
 
 function createToken(user) {
   return jwt.sign(
@@ -95,6 +97,100 @@ async function login(request, response, next) {
 
 }
 
+async function requestPasswordReset(request, response, next) {
+  const email = typeof request.body.email === "string"
+    ? request.body.email.trim().toLowerCase()
+    : "";
+  if (!email) return response.status(400).json({ error: "Email is required" });
+  if (!isSmtpConfigured()) {
+    return response.status(503).json({
+      error: "Password reset email is unavailable. Configure SMTP settings.",
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      "SELECT id, email FROM users WHERE email = $1",
+      [email]
+    );
+    if (result.rows[0]) {
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
+      await pool.query(
+        "UPDATE password_reset_otps SET consumed_at = NOW() WHERE user_id = $1 AND consumed_at IS NULL",
+        [result.rows[0].id]
+      );
+      await pool.query(
+        `INSERT INTO password_reset_otps (user_id, otp_hash, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '10 minutes')`,
+        [result.rows[0].id, otpHash]
+      );
+      await sendPasswordResetOtp(email, otp);
+    }
+    return response.json({
+      data: { sent: true },
+      message: "If an account exists for this email, a reset code has been sent.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function resetPassword(request, response, next) {
+  const email = typeof request.body.email === "string"
+    ? request.body.email.trim().toLowerCase()
+    : "";
+  const otp = typeof request.body.otp === "string"
+    ? request.body.otp.trim()
+    : "";
+  const newPassword = request.body.newPassword;
+
+  if (
+    !email ||
+    !/^\d{6}$/.test(otp) ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 12
+  ) {
+    return response.status(400).json({
+      error: "Email, 6-digit OTP, and a password of at least 12 characters are required",
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT o.id, o.otp_hash, o.expires_at, u.id AS user_id
+       FROM password_reset_otps o
+       JOIN users u ON u.id = o.user_id
+       WHERE u.email = $1 AND o.consumed_at IS NULL
+       ORDER BY o.created_at DESC
+       LIMIT 1`,
+      [email]
+    );
+    const reset = result.rows[0];
+    const otpHash = crypto.createHash("sha256").update(otp).digest("hex");
+    if (
+      !reset ||
+      new Date(reset.expires_at) <= new Date() ||
+      reset.otp_hash !== otpHash
+    ) {
+      return response.status(400).json({ error: "Invalid or expired reset code" });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await pool.query(
+      "UPDATE users SET password_hash = $1 WHERE id = $2",
+      [passwordHash, reset.user_id]
+    );
+    await pool.query(
+      "UPDATE password_reset_otps SET consumed_at = NOW() WHERE id = $1",
+      [reset.id]
+    );
+    return response.json({ data: { reset: true } });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function changePassword(request, response, next) {
   const { currentPassword, newPassword } = request.body;
   if (typeof currentPassword !== "string" || typeof newPassword !== "string" || newPassword.length < 12) {
@@ -134,4 +230,11 @@ async function getCurrentUser(request, response, next) {
   }
 }
 
-module.exports = { changePassword, getCurrentUser, login, register };
+module.exports = {
+  changePassword,
+  getCurrentUser,
+  login,
+  register,
+  requestPasswordReset,
+  resetPassword,
+};

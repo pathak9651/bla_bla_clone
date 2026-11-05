@@ -19,6 +19,16 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_data BYTEA;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_mime_type VARCHAR(100);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_name VARCHAR(255);
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  otp_hash VARCHAR(128) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS password_reset_otps_user_idx
+  ON password_reset_otps (user_id, created_at DESC);
 UPDATE users SET driver_approved = TRUE WHERE role IN ('user', 'admin');
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check

@@ -69,6 +69,7 @@ export default function AdminDashboard({
   users,
 }) {
   const [activeTab, setActiveTab] = useState("home");
+  const [supportOpenSignal, setSupportOpenSignal] = useState(0);
   const [profileImage, setProfileImage] = useState(null);
   const [auditEvents, setAuditEvents] = useState([]);
   const [auditError, setAuditError] = useState("");
@@ -383,7 +384,7 @@ export default function AdminDashboard({
           <Text style={styles.profileSectionTitle}>Security and support</Text>
           <View style={styles.detailsCard}>
             <SecurityCenter token={token} />
-            <SupportCenter isAdmin token={token} userId={user.id} />
+            <SupportCenter isAdmin openSignal={supportOpenSignal} token={token} userId={user.id} />
             <TermsCenter />
           </View>
 
@@ -476,6 +477,10 @@ export default function AdminDashboard({
         onNotificationPress={(notification) => {
           if (notification.type.startsWith("driver_") || notification.type.startsWith("document_")) setActiveTab("users");
           else if (notification.type.includes("booking") || notification.type.includes("ride") || notification.type.includes("review")) setActiveTab("rides");
+        }}
+        onSupportNotification={() => {
+          setActiveTab("profile");
+          setSupportOpenSignal((current) => current + 1);
         }}
         onProfile={() => setActiveTab("profile")}
         token={token}

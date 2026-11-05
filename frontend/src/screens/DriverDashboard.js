@@ -40,6 +40,7 @@ const navigationItems = [
 export default function DriverDashboard({ language = "en", onLanguageChange, onSignOut, token, user }) {
   const t = useTranslation(language);
   const [activeTab, setActiveTab] = useState("home");
+  const [supportOpenSignal, setSupportOpenSignal] = useState(0);
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [departureDate, setDepartureDate] = useState("");
@@ -533,7 +534,7 @@ export default function DriverDashboard({ language = "en", onLanguageChange, onS
           <Text style={styles.sectionTitle}>{t.securitySupport}</Text>
           <View style={styles.detailsCard}>
             <SecurityCenter token={token} />
-            <SupportCenter token={token} userId={user.id} />
+            <SupportCenter openSignal={supportOpenSignal} token={token} userId={user.id} />
             <TermsCenter />
           </View>
           <Pressable onPress={onSignOut} style={styles.signOutButton}>
@@ -715,6 +716,10 @@ export default function DriverDashboard({ language = "en", onLanguageChange, onS
           activeTab={activeTab}
           dashboardLabel={activeTab === "home" ? "Driver Dashboard" : ({ home: t.home, rides: t.myRides, chat: t.chat, profile: t.profile }[activeTab])}
           onNotificationPress={(notification) => setActiveTab(notification.type === "driver_approved" ? "profile" : "rides")}
+          onSupportNotification={() => {
+            setActiveTab("profile");
+            setSupportOpenSignal((current) => current + 1);
+          }}
           onProfile={() => setActiveTab("profile")}
           token={token}
           userId={user.id}

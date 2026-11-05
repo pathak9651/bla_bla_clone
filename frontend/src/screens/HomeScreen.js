@@ -15,7 +15,13 @@ import DriverDashboard from "./DriverDashboard";
 import { theme } from "../constants/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { approveDriver, fetchUsers } from "../services/api";
-import { getCurrentUser, login, register } from "../services/auth";
+import {
+  getCurrentUser,
+  login,
+  register,
+  requestPasswordReset,
+  resetPassword,
+} from "../services/auth";
 import { useTranslation } from "../constants/i18n";
 
 const SESSION_STORAGE_KEY = "ridego.session";
@@ -30,10 +36,12 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState("user");
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [authMode, setAuthMode] = useState("signin");
+  const [otp, setOtp] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [restoringSession, setRestoringSession] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,8 +54,9 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
           setSession({ ...savedSession, user: currentUser });
         }
       })
-      .catch(async () => {
+      .catch(async (restoreError) => {
         await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+        if (active) setError(restoreError.message);
       })
       .finally(() => {
         if (active) {
@@ -86,29 +95,80 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
 
   async function signIn() {
     setError("");
+    if (!email.trim() || !password) {
+      setError("Email and password are required");
+      return;
+    }
+    setSubmitting(true);
     try {
       const session = await login(email, password);
       setSession(session);
       await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function signUp() {
     setError("");
+    if (!name.trim() || !email.trim() || !phone.trim() || password.length < 12) {
+      setError("Name, email, phone, and a password of at least 12 characters are required");
+      return;
+    }
+    setSubmitting(true);
     try {
       const session = await register(name, email, password, role, phone);
       setSession(session);
       await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function sendResetCode() {
+    setError("");
+    if (!email.trim()) {
+      setError("Enter your email address");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await requestPasswordReset(email);
+      setAuthMode("reset");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function finishPasswordReset() {
+    setError("");
+    if (!/^\d{6}$/.test(otp) || password.length < 12) {
+      setError("Enter the 6-digit OTP and a password of at least 12 characters");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await resetPassword(email, otp, password);
+      setPassword("");
+      setOtp("");
+      setAuthMode("signin");
+      setError("Password reset successfully. You can now sign in.");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
   function toggleAuthMode() {
     setError("");
-    setIsSignUp((current) => !current);
+    setAuthMode((current) => (current === "signup" ? "signin" : "signup"));
   }
 
   function signOut() {
@@ -162,15 +222,21 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
       ) : !session ? (
         <View style={styles.authContent}>
           <Text style={styles.title}>
-            {isSignUp ? t.createAccount : t.signIn}
+            {authMode === "signup"
+              ? t.createAccount
+              : authMode === "reset"
+                ? "Reset password"
+                : t.signIn}
           </Text>
           <Text style={styles.subtitle}>
-            {isSignUp
+            {authMode === "signup"
               ? t.registerSubtitle
-              : t.signInSubtitle}
+              : authMode === "reset"
+                ? "Enter the code sent to your email and choose a new password."
+                : t.signInSubtitle}
           </Text>
         <View style={styles.authForm}>
-          {isSignUp ? (
+          {authMode === "signup" ? (
             <TextInput
               autoCapitalize="words"
               onChangeText={setName}
@@ -179,7 +245,7 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
               value={name}
             />
           ) : null}
-          {isSignUp ? (
+          {authMode === "signup" ? (
             <TextInput
               keyboardType="phone-pad"
               onChangeText={setPhone}
@@ -188,7 +254,7 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
               value={phone}
             />
           ) : null}
-          {isSignUp ? (
+          {authMode === "signup" ? (
             <View>
               <Text style={styles.roleLabel}>{t.registerAs}</Text>
               <View style={styles.roleOptions}>
@@ -244,24 +310,72 @@ export default function HomeScreen({ language: initialLanguage = "en" }) {
           />
           <PasswordInput
             onChangeText={setPassword}
-            placeholder={t.password}
+            placeholder={
+              authMode === "reset"
+                ? "New password (12+ characters)"
+                : t.password
+            }
             value={password}
           />
+          {authMode === "reset" ? (
+            <TextInput
+              autoCapitalize="none"
+              keyboardType="number-pad"
+              maxLength={6}
+              onChangeText={setOtp}
+              placeholder="6-digit email OTP"
+              style={styles.input}
+              value={otp}
+            />
+          ) : null}
           <Pressable
-            onPress={isSignUp ? signUp : signIn}
-            style={styles.button}
+            accessibilityRole="button"
+            disabled={submitting}
+            onPress={
+              authMode === "signup"
+                ? signUp
+                : authMode === "reset"
+                  ? finishPasswordReset
+                  : signIn
+            }
+            style={[styles.button, submitting && styles.buttonDisabled]}
           >
-            <Text style={styles.buttonText}>
-              {isSignUp ? t.createAccount : t.signIn}
-            </Text>
+            {submitting ? (
+              <ActivityIndicator color={theme.colors.white} />
+            ) : (
+              <Text style={styles.buttonText}>
+                {authMode === "signup"
+                  ? t.createAccount
+                  : authMode === "reset"
+                    ? "Reset password"
+                    : t.signIn}
+              </Text>
+            )}
           </Pressable>
-          <Pressable onPress={toggleAuthMode} style={styles.linkButton}>
+          {authMode === "signin" ? (
+            <Pressable onPress={sendResetCode} style={styles.textLinkButton}>
+              <Text style={styles.linkText}>Forgot password?</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={toggleAuthMode}
+            style={styles.linkButton}
+          >
             <Text style={styles.linkText}>
-              {isSignUp
-                ? t.alreadyAccount
-                : t.needAccount}
+              {authMode === "signup" ? t.alreadyAccount : t.needAccount}
             </Text>
           </Pressable>
+          {authMode === "reset" ? (
+            <Pressable
+              onPress={() => {
+                setError("");
+                setAuthMode("signin");
+              }}
+              style={styles.textLinkButton}
+            >
+              <Text style={styles.linkText}>Back to sign in</Text>
+            </Pressable>
+          ) : null}
         </View>
         </View>
       ) : null}
@@ -297,6 +411,7 @@ const styles = StyleSheet.create({
     padding: theme.spacing.medium,
   },
   buttonText: { color: theme.colors.white, fontWeight: "600" },
+  buttonDisabled: { opacity: 0.7 },
   accountCard: {
     backgroundColor: theme.colors.cardAccent,
     borderColor: theme.colors.borderStrong,
@@ -326,6 +441,11 @@ const styles = StyleSheet.create({
     padding: theme.spacing.small,
   },
   linkText: { color: theme.colors.primary, fontWeight: "600" },
+  textLinkButton: {
+    alignItems: "center",
+    marginTop: theme.spacing.medium,
+    padding: theme.spacing.small,
+  },
   roleLabel: {
     color: theme.colors.text,
     fontSize: theme.typography.label,

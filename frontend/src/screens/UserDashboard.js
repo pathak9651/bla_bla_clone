@@ -43,6 +43,7 @@ export default function UserDashboard({ language = "en", onLanguageChange, onSig
   const displayName = typeof user?.name === "string" && user.name.trim() ? user.name.trim() : "Rider";
   const firstName = displayName.split(/\s+/)[0];
   const [activeTab, setActiveTab] = useState("home");
+  const [supportOpenSignal, setSupportOpenSignal] = useState(0);
   const [location, setLocation] = useState(null);
   const [locationError, setLocationError] = useState("");
   const [origin, setOrigin] = useState("");
@@ -409,7 +410,7 @@ export default function UserDashboard({ language = "en", onLanguageChange, onSig
           <Text style={styles.sectionTitle}>{t.securitySupport}</Text>
           <View style={styles.detailsCard}>
             <SecurityCenter token={token} />
-            <SupportCenter token={token} userId={user.id} />
+            <SupportCenter openSignal={supportOpenSignal} token={token} userId={user.id} />
             <TermsCenter />
           </View>
           <Pressable onPress={onSignOut} style={styles.signOutButton}>
@@ -624,6 +625,10 @@ export default function UserDashboard({ language = "en", onLanguageChange, onSig
           activeTab={activeTab}
           dashboardLabel={activeTab === "home" ? "Ride • Share • Save" : ({ home: t.home, rides: t.rides, chat: t.chat, profile: t.profile }[activeTab])}
           onNotificationPress={() => setActiveTab("rides")}
+          onSupportNotification={() => {
+            setActiveTab("profile");
+            setSupportOpenSignal((current) => current + 1);
+          }}
           onProfile={() => setActiveTab("profile")}
           token={token}
           userId={user.id}

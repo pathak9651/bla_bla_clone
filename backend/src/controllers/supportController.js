@@ -1,4 +1,5 @@
 const pool = require("../database/pool");
+const { queueAdminNotification, queueNotifications } = require("../services/notificationService");
 
 async function ensureSupportConversation(userId) {
   const result = await pool.query(
@@ -78,6 +79,22 @@ async function createSupportMessage(conversationId, sender, message) {
     [conversation.id, sender.sub, message.trim()]
   );
   await pool.query("UPDATE support_conversations SET updated_at = NOW(), admin_id = CASE WHEN $2 = 'admin' THEN $3 ELSE admin_id END WHERE id = $1", [conversation.id, sender.role, sender.sub]);
+  if (sender.role === "admin") {
+    queueNotifications(
+      [conversation.requester_id],
+      "support_message",
+      "New RideGo support reply",
+      "RideGo support sent you a new message.",
+      { conversationId: conversation.id }
+    );
+  } else {
+    queueAdminNotification(
+      "support_message",
+      "New support message",
+      `${sender.name || "A user"} sent a message to support.`,
+      { conversationId: conversation.id }
+    );
+  }
   return { ...result.rows[0], sender_name: sender.name || "RideGo support" };
 }
 

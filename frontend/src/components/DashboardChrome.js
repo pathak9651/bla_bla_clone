@@ -7,6 +7,7 @@ export function DashboardHeader({
   activeTab,
   dashboardLabel,
   onNotificationPress,
+  onSupportNotification,
   onProfile,
   token,
   userId,
@@ -29,7 +30,11 @@ export function DashboardHeader({
       )}
       <View style={styles.actions}>
         {children}
-        <NotificationCenter onNotificationPress={onNotificationPress} token={token} />
+        <NotificationCenter
+          onNotificationPress={onNotificationPress}
+          onSupportNotification={onSupportNotification}
+          token={token}
+        />
         <Pressable accessibilityRole="button" onPress={onProfile} style={styles.iconButton}>
           <MaterialCommunityIcons color={theme.colors.primary} name="account-circle-outline" size={28} />
         </Pressable>
