@@ -9,5 +9,6 @@ This directory contains the project documentation:
 - [Workflows](./WORKFLOWS.md) - onboarding, driver verification, booking, review, and notification flows.
 - [Operations](./OPERATIONS.md) - troubleshooting, logs, backups, and production guidance.
 - [Contributing](./CONTRIBUTING.md) - coding and validation conventions.
+- [Coding standards](./CODING_STANDARDS.md) - detailed JavaScript, backend, frontend, API, and database conventions for contributors and coding agents.
 
 The root [README](../README.md) remains the quick-start entry point.

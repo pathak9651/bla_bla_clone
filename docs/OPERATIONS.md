@@ -16,7 +16,7 @@ Do not log:
 ## Health check
 
 ```powershell
-Invoke-WebRequest http://localhost:3000/api/health
+Invoke-WebRequest http://localhost:4001/api/health
 ```
 
 The response should report a healthy API and connected database.

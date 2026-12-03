@@ -20,6 +20,7 @@ import SecurityCenter from "../components/SecurityCenter";
 import TermsCenter from "../components/TermsCenter";
 import { useTranslation } from "../constants/i18n";
 import ChatCenter from "../components/ChatCenter";
+import RideChatCenter from "../components/RideChatCenter";
 import {
   bookRide,
   cancelBooking,
@@ -614,6 +615,11 @@ export default function UserDashboard({ language = "en", onLanguageChange, onSig
           </View>
           <MaterialCommunityIcons color="#b7f7cb" name="leaf" size={58} />
         </View>
+        <View style={styles.rideChatCard}>
+          <Text style={styles.sectionTitle}>Share a route with nearby riders</Text>
+          <Text style={styles.featureText}>Post your route, discuss the details, and agree before booking.</Text>
+          <RideChatCenter token={token} userId={user.id} />
+        </View>
       </>
     );
   }
@@ -902,6 +908,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginTop: theme.spacing.large,
     overflow: "hidden",
+    padding: theme.spacing.medium,
+  },
+  rideChatCard: {
+    backgroundColor: theme.colors.card,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    marginTop: theme.spacing.large,
     padding: theme.spacing.medium,
   },
   promoCopy: { flex: 1, marginRight: theme.spacing.small },

@@ -30,7 +30,7 @@ Set `backend/.env`:
 
 ```dotenv
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/mobile_app
-PORT=3000
+PORT=4001
 JWT_SECRET=replace-with-a-long-random-secret
 JWT_EXPIRES_IN=1d
 FRONTEND_ORIGIN=*
@@ -41,11 +41,11 @@ ADMIN_PASSWORD=replace-with-a-strong-password
 Set `frontend/.env` to an address reachable from the device:
 
 ```dotenv
-EXPO_PUBLIC_API_URL=http://192.168.1.10:3000/api
+EXPO_PUBLIC_API_URL=http://192.168.1.10:4001/api
 ```
 
-Use `http://10.0.2.2:3000/api` for an Android emulator and
-`http://localhost:3000/api` for an iOS simulator. Do not use `localhost` on
+Use `http://10.0.2.2:4001/api` for an Android emulator and
+`http://localhost:4001/api` for an iOS simulator. Do not use `localhost` on
 a physical device.
 
 ## Database
@@ -88,7 +88,7 @@ npx expo start -c
 Check the API:
 
 ```powershell
-Invoke-WebRequest http://localhost:3000/api/health
+Invoke-WebRequest http://localhost:4001/api/health
 ```
 
 ## Admin seed

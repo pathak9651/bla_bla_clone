@@ -91,8 +91,8 @@ the existing admin account rather than creating a duplicate. The manual command
 npm run dev:backend
 ```
 
-The API listens on port `3000` on all network interfaces. On the development
-computer, check `http://localhost:3000/api/health`.
+The API listens on port `4001` on all network interfaces. On the development
+computer, check `http://localhost:4001/api/health`.
 
 ### Start the Expo app
 
@@ -102,15 +102,15 @@ npm run dev:frontend
 
 Scan the QR code with Expo Go. Do not use `localhost` for a physical device:
 inside Expo Go, `localhost` means the phone itself. Set
-`EXPO_PUBLIC_API_URL` in `frontend/.env` to the development computer's LAN IP,
-for example `http://10.157.95.249:3000/api`, then restart Expo with:
+`EXPO_PUBLIC_API_URL` in `frontend/.env` to the development computer's current
+LAN IP, for example `http://<computer-lan-ip>:4001/api`, then restart Expo with:
 
 ```bash
 npm run dev:frontend -- --clear
 ```
 
-Use `http://10.0.2.2:3000/api` for an Android emulator or
-`http://localhost:3000/api` for an iOS simulator. Ensure the phone and computer
+Use `http://10.0.2.2:4001/api` for an Android emulator or
+`http://localhost:4001/api` for an iOS simulator. Ensure the phone and computer
 are on the same Wi-Fi network and allow Node.js through the Windows firewall if
 the request is still blocked.
 
@@ -193,7 +193,7 @@ Ride search accepts optional query parameters:
 Example:
 
 ```bash
-curl -X POST http://localhost:3000/api/auth/login \
+curl -X POST http://localhost:4001/api/auth/login \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"adminridego@gmail.com\",\"password\":\"pass-Zxcv@12345\"}"
 ```

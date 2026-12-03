@@ -26,6 +26,6 @@ router.patch("/bookings/:id/confirm", authenticate, requireRole("driver"), confi
 router.patch("/bookings/:id/cancel", authenticate, cancelBooking);
 router.patch("/bookings/:id/complete", authenticate, completeBooking);
 router.post("/:id/review", authenticate, reviewRide);
-router.post("/", authenticate, requireRole("driver"), createRide);
+router.post("/", authenticate, requireRole("user", "driver"), createRide);
 
 module.exports = router;

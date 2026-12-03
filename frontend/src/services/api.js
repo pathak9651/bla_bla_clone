@@ -131,6 +131,40 @@ export async function sendChatMessage(token, conversationId, message) {
   return parseResponse(response, "Unable to send chat message");
 }
 
+export async function fetchRideChatRooms(token) {
+  const response = await fetch(`${API_URL}/ride-chats`, { headers: authHeaders(token) });
+  return parseResponse(response, "Unable to load ride chat rooms");
+}
+
+export async function discoverRideChatRooms(token) {
+  const response = await fetch(`${API_URL}/ride-chats/discover`, { headers: authHeaders(token) });
+  return parseResponse(response, "Unable to discover ride chat rooms");
+}
+
+export async function joinRideChatRoom(token, roomId) {
+  const response = await fetch(`${API_URL}/ride-chats/${roomId}/join`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to join ride chat room");
+}
+
+export async function fetchRideChatMessages(token, roomId) {
+  const response = await fetch(`${API_URL}/ride-chats/${roomId}/messages`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to load ride chat messages");
+}
+
+export async function sendRideChatMessage(token, roomId, message) {
+  const response = await fetch(`${API_URL}/ride-chats/${roomId}/messages`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  return parseResponse(response, "Unable to send ride chat message");
+}
+
 export async function markNotificationRead(token, notificationId) {
   const response = await fetch(`${API_URL}/notifications/${notificationId}/read`, {
     method: "PATCH",

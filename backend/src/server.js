@@ -15,6 +15,7 @@ const chatRoutes = require("./routes/chatRoutes");
 const configureSocket = require("./socket");
 const supportRoutes = require("./routes/supportRoutes");
 const pool = require("./database/pool");
+const rideChatRoutes = require("./routes/rideChatRoutes");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -36,6 +37,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/rides", rideRoutes);
+app.use("/api/ride-chats", rideChatRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/support", supportRoutes);
 app.use((_request, response) => {
@@ -57,6 +59,37 @@ async function startServer() {
   await pool.query(`
     CREATE INDEX IF NOT EXISTS password_reset_otps_user_idx
     ON password_reset_otps (user_id, created_at DESC)
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ride_chat_rooms (
+      id SERIAL PRIMARY KEY,
+      ride_id INTEGER NOT NULL UNIQUE REFERENCES rides(id) ON DELETE CASCADE,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS ride_chat_members (
+      room_id INTEGER NOT NULL REFERENCES ride_chat_rooms(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (room_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS ride_chat_messages (
+      id SERIAL PRIMARY KEY,
+      room_id INTEGER NOT NULL REFERENCES ride_chat_rooms(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      message VARCHAR(2000) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS ride_chat_messages_room_idx
+    ON ride_chat_messages (room_id, created_at ASC, id ASC)
+  `);
+  await pool.query(`
+    ALTER TABLE rides ADD COLUMN IF NOT EXISTS ride_type VARCHAR(20) NOT NULL DEFAULT 'vehicle';
+    ALTER TABLE rides DROP CONSTRAINT IF EXISTS rides_ride_type_check;
+    ALTER TABLE rides ADD CONSTRAINT rides_ride_type_check
+      CHECK (ride_type IN ('vehicle', 'route_request'));
   `);
   console.log("Password reset schema ready");
 

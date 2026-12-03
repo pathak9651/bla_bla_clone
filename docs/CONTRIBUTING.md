@@ -1,5 +1,8 @@
 # Contributing
 
+See [CODING_STANDARDS.md](./CODING_STANDARDS.md) for the detailed language,
+backend, frontend, API, database, and validation conventions.
+
 ## Code style
 
 - Use descriptive names such as `requestedSeats`, `driverId`, and

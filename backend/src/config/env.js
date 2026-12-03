@@ -7,7 +7,7 @@ function envValue(name, fallback = "") {
 }
 
 module.exports = {
-  port: Number(process.env.PORT || 3000),
+  port: Number(process.env.PORT || 4001),
   databaseUrl:
     process.env.DATABASE_URL ||
     "postgresql://postgres:postgres@localhost:5432/mobile_app",

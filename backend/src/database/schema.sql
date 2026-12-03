@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS rides (
   departure_time TIMESTAMPTZ NOT NULL,
   available_seats INTEGER NOT NULL CHECK (available_seats >= 0),
   price NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
+  ride_type VARCHAR(20) NOT NULL DEFAULT 'vehicle'
+    CHECK (ride_type IN ('vehicle', 'route_request')),
   status VARCHAR(20) NOT NULL DEFAULT 'available'
     CHECK (status IN ('available', 'full', 'completed', 'cancelled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -84,6 +86,10 @@ CREATE TABLE IF NOT EXISTS rides (
 ALTER TABLE rides DROP CONSTRAINT IF EXISTS rides_available_seats_check;
 ALTER TABLE rides ADD CONSTRAINT rides_available_seats_check
   CHECK (available_seats >= 0);
+ALTER TABLE rides ADD COLUMN IF NOT EXISTS ride_type VARCHAR(20) NOT NULL DEFAULT 'vehicle';
+ALTER TABLE rides DROP CONSTRAINT IF EXISTS rides_ride_type_check;
+ALTER TABLE rides ADD CONSTRAINT rides_ride_type_check
+  CHECK (ride_type IN ('vehicle', 'route_request'));
 
 CREATE INDEX IF NOT EXISTS rides_search_idx
   ON rides (departure_time, status);
@@ -115,6 +121,31 @@ CREATE UNIQUE INDEX IF NOT EXISTS ride_bookings_active_passenger_idx
 
 CREATE INDEX IF NOT EXISTS ride_bookings_passenger_idx
   ON ride_bookings (passenger_id, status);
+
+CREATE TABLE IF NOT EXISTS ride_chat_rooms (
+  id SERIAL PRIMARY KEY,
+  ride_id INTEGER NOT NULL UNIQUE REFERENCES rides(id) ON DELETE CASCADE,
+  created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS ride_chat_members (
+  room_id INTEGER NOT NULL REFERENCES ride_chat_rooms(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS ride_chat_messages (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES ride_chat_rooms(id) ON DELETE CASCADE,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message VARCHAR(2000) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ride_chat_messages_room_idx
+  ON ride_chat_messages (room_id, created_at ASC, id ASC);
 
 CREATE TABLE IF NOT EXISTS ride_audit_events (
   id SERIAL PRIMARY KEY,

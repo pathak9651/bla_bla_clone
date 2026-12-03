@@ -24,6 +24,7 @@ async function listRides(request, response, next) {
   const values = [];
   const conditions = [
     "r.status = 'available'",
+    "r.ride_type = 'vehicle'",
     "r.departure_time >= NOW()",
   ];
 
@@ -58,9 +59,13 @@ async function listRides(request, response, next) {
     const result = await pool.query(
       `SELECT r.id, r.origin, r.destination, r.departure_time,
               r.available_seats, r.price, r.status, r.created_at,
-              d.id AS driver_id, d.name AS driver_name
+              r.ride_type,
+              d.id AS driver_id, d.name AS driver_name,
+              CASE WHEN d.role = 'user' THEN TRUE ELSE FALSE END AS user_posted,
+              room.id AS chat_room_id
        FROM rides r
        JOIN users d ON d.id = r.driver_id
+       LEFT JOIN ride_chat_rooms room ON room.ride_id = r.id
        WHERE ${conditions.join(" AND ")}
        ORDER BY r.departure_time ASC
        LIMIT 50`,
@@ -74,8 +79,9 @@ async function listRides(request, response, next) {
 
 async function createRide(request, response, next) {
   const { origin, destination, departureTime, availableSeats, price } = request.body;
-  const seats = Number(availableSeats);
-  const ridePrice = price === undefined ? 0 : Number(price);
+  const isRouteRequest = request.user.role === "user";
+  const seats = isRouteRequest ? 0 : Number(availableSeats);
+  const ridePrice = isRouteRequest ? 0 : (price === undefined ? 0 : Number(price));
 
   if (
     typeof origin !== "string" ||
@@ -83,24 +89,25 @@ async function createRide(request, response, next) {
     typeof destination !== "string" ||
     !destination.trim() ||
     !departureTime ||
-    !Number.isInteger(seats) ||
-    seats < 1 ||
+    (!isRouteRequest && (!Number.isInteger(seats) || seats < 1)) ||
     !Number.isFinite(ridePrice) ||
     ridePrice < 0 ||
     Number.isNaN(Date.parse(departureTime)) ||
     new Date(departureTime) <= new Date()
   ) {
     return response.status(400).json({
-      error: "origin, destination, future departureTime, availableSeats, and valid price are required",
+      error: isRouteRequest
+        ? "origin, destination, and a future departureTime are required"
+        : "origin, destination, future departureTime, availableSeats, and valid price are required",
     });
   }
 
   try {
     const result = await pool.query(
       `INSERT INTO rides
-         (driver_id, origin, destination, departure_time, available_seats, price)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, origin, destination, departure_time, available_seats, price, status, created_at`,
+         (driver_id, origin, destination, departure_time, available_seats, price, ride_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, origin, destination, departure_time, available_seats, price, ride_type, status, created_at`,
       [
         request.user.sub,
         origin.trim(),
@@ -108,9 +115,25 @@ async function createRide(request, response, next) {
         new Date(departureTime),
         seats,
         ridePrice,
+        isRouteRequest ? "route_request" : "vehicle",
       ]
     );
-    return response.status(201).json({ data: result.rows[0] });
+    const ride = result.rows[0];
+    if (isRouteRequest) {
+      const room = await pool.query(
+        `INSERT INTO ride_chat_rooms (ride_id, created_by)
+         VALUES ($1, $2) RETURNING id`,
+        [ride.id, request.user.sub]
+      );
+      await pool.query(
+        `INSERT INTO ride_chat_members (room_id, user_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING`,
+        [room.rows[0].id, request.user.sub]
+      );
+      ride.chat_room_id = room.rows[0].id;
+      ride.user_posted = true;
+    }
+    return response.status(201).json({ data: ride });
   } catch (error) {
     return next(error);
   }
@@ -128,7 +151,7 @@ async function bookRide(request, response, next) {
     await client.query("BEGIN");
     const rideResult = await client.query(
       `SELECT id, available_seats, status, driver_id
-       FROM rides WHERE id = $1 FOR UPDATE`,
+       FROM rides WHERE id = $1 AND ride_type = 'vehicle' FOR UPDATE`,
       [rideId]
     );
     const ride = rideResult.rows[0];
