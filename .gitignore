@@ -5,6 +5,8 @@ build/
 coverage/
 .env
 .env.local
+.next/
+out/
 *.log
 *.sqlite
 

@@ -20,4 +20,10 @@ module.exports = {
   smtpUser: envValue("SMTP_USER"),
   smtpPassword: envValue("SMTP_PASSWORD", process.env.SMTP_PASS || ""),
   smtpFrom: envValue("SMTP_FROM", process.env.SMTP_USER || ""),
+  scheduleMinAdvanceMinutes: Number(process.env.SCHEDULE_MIN_ADVANCE_MINUTES || 30),
+  scheduleMaxAdvanceDays: Number(process.env.SCHEDULE_MAX_ADVANCE_DAYS || 30),
+  scheduleReminderMinutes: Number(process.env.SCHEDULE_REMINDER_MINUTES || 30),
+  scheduleSlotIntervalMinutes: Number(process.env.SCHEDULE_SLOT_INTERVAL_MINUTES || 30),
+  scheduleRescheduleCutoffMinutes: Number(process.env.SCHEDULE_RESCHEDULE_CUTOFF_MINUTES || 60),
+  scheduleJobIntervalSeconds: Number(process.env.SCHEDULE_JOB_INTERVAL_SECONDS || 60),
 };

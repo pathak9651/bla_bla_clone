@@ -16,6 +16,8 @@ const configureSocket = require("./socket");
 const supportRoutes = require("./routes/supportRoutes");
 const pool = require("./database/pool");
 const rideChatRoutes = require("./routes/rideChatRoutes");
+const scheduledRideRoutes = require("./routes/scheduledRideRoutes");
+const { startScheduledRideJob } = require("./services/scheduledRideService");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -37,6 +39,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/rides", rideRoutes);
+app.use("/api/scheduled-rides", scheduledRideRoutes);
 app.use("/api/ride-chats", rideChatRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/support", supportRoutes);
@@ -114,6 +117,7 @@ async function startServer() {
   });
   httpServer.listen(port, "0.0.0.0", () => {
     console.log(`API listening on port ${port}`);
+    startScheduledRideJob();
   });
 }
 

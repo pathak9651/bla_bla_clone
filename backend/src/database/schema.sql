@@ -227,3 +227,82 @@ CREATE TABLE IF NOT EXISTS support_messages (
 
 CREATE INDEX IF NOT EXISTS support_messages_conversation_idx
   ON support_messages (conversation_id, created_at ASC);
+
+ALTER TABLE driver_profiles ADD COLUMN IF NOT EXISTS vehicle_type VARCHAR(20) NOT NULL DEFAULT 'sedan';
+ALTER TABLE driver_profiles DROP CONSTRAINT IF EXISTS driver_profiles_vehicle_type_check;
+ALTER TABLE driver_profiles ADD CONSTRAINT driver_profiles_vehicle_type_check
+  CHECK (vehicle_type IN ('bike', 'auto', 'sedan', 'suv'));
+ALTER TABLE driver_profiles ADD COLUMN IF NOT EXISTS is_available BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE driver_profiles ADD COLUMN IF NOT EXISTS last_lat DOUBLE PRECISION;
+ALTER TABLE driver_profiles ADD COLUMN IF NOT EXISTS last_lng DOUBLE PRECISION;
+
+CREATE TABLE IF NOT EXISTS scheduled_rides (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  driver_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  pickup_address VARCHAR(255) NOT NULL,
+  pickup_lat DOUBLE PRECISION NOT NULL,
+  pickup_lng DOUBLE PRECISION NOT NULL,
+  dropoff_address VARCHAR(255) NOT NULL,
+  dropoff_lat DOUBLE PRECISION NOT NULL,
+  dropoff_lng DOUBLE PRECISION NOT NULL,
+  scheduled_at TIMESTAMPTZ NOT NULL,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata',
+  vehicle_type VARCHAR(20) NOT NULL
+    CHECK (vehicle_type IN ('bike', 'auto', 'sedan', 'suv')),
+  distance_km NUMERIC(8, 2) NOT NULL CHECK (distance_km >= 0),
+  duration_minutes INTEGER NOT NULL CHECK (duration_minutes >= 1),
+  estimated_fare NUMERIC(10, 2) NOT NULL CHECK (estimated_fare >= 0),
+  driver_instructions VARCHAR(500),
+  status VARCHAR(30) NOT NULL DEFAULT 'scheduled'
+    CHECK (status IN (
+      'scheduled',
+      'driver_assigned',
+      'driver_confirmed',
+      'driver_arriving',
+      'in_progress',
+      'completed',
+      'cancelled'
+    )),
+  rejected_driver_ids INTEGER[] NOT NULL DEFAULT '{}',
+  cancellation_reason VARCHAR(300),
+  cancelled_by VARCHAR(20)
+    CHECK (cancelled_by IN ('user', 'driver', 'admin', 'system')),
+  reminder_sent_at TIMESTAMPTZ,
+  driver_assigned_at TIMESTAMPTZ,
+  driver_confirmed_at TIMESTAMPTZ,
+  driver_arriving_at TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  cancelled_at TIMESTAMPTZ,
+  reschedule_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS scheduled_rides_user_idx
+  ON scheduled_rides (user_id, scheduled_at DESC);
+
+CREATE INDEX IF NOT EXISTS scheduled_rides_driver_idx
+  ON scheduled_rides (driver_id, scheduled_at ASC);
+
+CREATE INDEX IF NOT EXISTS scheduled_rides_status_time_idx
+  ON scheduled_rides (status, scheduled_at ASC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS scheduled_rides_active_user_slot_idx
+  ON scheduled_rides (user_id, scheduled_at)
+  WHERE status NOT IN ('completed', 'cancelled');
+
+CREATE TABLE IF NOT EXISTS scheduled_ride_events (
+  id SERIAL PRIMARY KEY,
+  scheduled_ride_id INTEGER NOT NULL REFERENCES scheduled_rides(id) ON DELETE CASCADE,
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  event_type VARCHAR(40) NOT NULL,
+  from_status VARCHAR(30),
+  to_status VARCHAR(30),
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS scheduled_ride_events_ride_idx
+  ON scheduled_ride_events (scheduled_ride_id, created_at DESC);
