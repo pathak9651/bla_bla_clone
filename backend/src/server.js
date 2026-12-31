@@ -15,8 +15,11 @@ const chatRoutes = require("./routes/chatRoutes");
 const configureSocket = require("./socket");
 const supportRoutes = require("./routes/supportRoutes");
 const pool = require("./database/pool");
+const ensureScheduledSchema = require("./database/ensureScheduledSchema");
 const rideChatRoutes = require("./routes/rideChatRoutes");
 const scheduledRideRoutes = require("./routes/scheduledRideRoutes");
+const sharedRideRoutes = require("./routes/sharedRideRoutes");
+const safetyRoutes = require("./routes/safetyRoutes");
 const { startScheduledRideJob } = require("./services/scheduledRideService");
 
 const app = express();
@@ -25,7 +28,7 @@ configureSocket(httpServer, frontendOrigin);
 
 app.use(helmet());
 app.use(cors({ origin: frontendOrigin === "*" ? true : frontendOrigin }));
-morgan.token("safe-url", (request) => request.path);
+morgan.token("safe-url", (request) => (request.originalUrl || request.url || "").split("?")[0]);
 app.use(
   morgan(":method :safe-url :status :response-time ms - :res[content-length]")
 );
@@ -40,6 +43,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/rides", rideRoutes);
 app.use("/api/scheduled-rides", scheduledRideRoutes);
+app.use("/api/shared-rides", sharedRideRoutes);
+app.use("/api/safety", safetyRoutes);
 app.use("/api/ride-chats", rideChatRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/support", supportRoutes);
@@ -94,6 +99,8 @@ async function startServer() {
     ALTER TABLE rides ADD CONSTRAINT rides_ride_type_check
       CHECK (ride_type IN ('vehicle', 'route_request'));
   `);
+  await ensureScheduledSchema();
+  console.log("Scheduled rides and safety schema ready");
   console.log("Password reset schema ready");
 
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {

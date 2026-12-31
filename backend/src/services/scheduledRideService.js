@@ -400,6 +400,13 @@ async function runScheduledRideTick() {
         reminderMinutes: env.scheduleReminderMinutes,
       });
     }
+
+    const {
+      materializeRecurrences,
+      processReconfirmationsAndBackups,
+    } = require("./sharedRideService");
+    await processReconfirmationsAndBackups();
+    await materializeRecurrences();
   } catch (error) {
     console.error("Scheduled ride background job error:", error.message);
   } finally {

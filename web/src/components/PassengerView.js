@@ -34,7 +34,7 @@ function toLocalDateTimeInput(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function PassengerView({ token, activeTab, onNavigate }) {
+export default function PassengerView({ token, userId, activeTab, onNavigate }) {
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [date, setDate] = useState("");
@@ -212,7 +212,7 @@ export default function PassengerView({ token, activeTab, onNavigate }) {
         </div>
 
         {ridesSubTab === "scheduled" ? (
-          <MyScheduledRides token={token} />
+          <MyScheduledRides token={token} userId={userId} />
         ) : (
         <>
         <div className="flex items-center justify-between">

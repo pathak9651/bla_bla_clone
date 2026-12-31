@@ -3,7 +3,7 @@
 import { CalendarClock, Car, CheckCircle2, Clock, Route, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import LocationInput from "@/components/LocationInput";
-import { createScheduledRide, fetchScheduledAvailability } from "@/lib/api";
+import { createRecurrence, createScheduledRide, createSharedInvite, fetchScheduledAvailability } from "@/lib/api";
 
 function getTodayDateString() {
   const now = new Date();
@@ -26,6 +26,10 @@ export default function ScheduleRidePanel({ token, onScheduled, onCoordsChange }
   const [selectedSlot, setSelectedSlot] = useState("");
   const [vehicleType, setVehicleType] = useState("sedan");
   const [instructions, setInstructions] = useState("");
+  const [shareWithFriends, setShareWithFriends] = useState(false);
+  const [womenOnly, setWomenOnly] = useState(false);
+  const [maxRiders, setMaxRiders] = useState(4);
+  const [repeatMode, setRepeatMode] = useState("none");
   const [availability, setAvailability] = useState(null);
   const [loadingAvail, setLoadingAvail] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -112,8 +116,41 @@ export default function ScheduleRidePanel({ token, onScheduled, onCoordsChange }
         vehicleType,
         driverInstructions: instructions.trim(),
       });
+      let extraMsg = "";
+      if (shareWithFriends) {
+        const invite = await createSharedInvite(token, result.ride.id, {
+          maxRiders: Number(maxRiders),
+          womenOnly,
+        });
+        extraMsg += ` Invite link: ${window.location.origin}${invite.joinPath}`;
+      }
+      if (repeatMode !== "none") {
+        const dt = new Date(selectedSlot);
+        const pad = (n) => String(n).padStart(2, "0");
+        const activeUntil = getMaxDateString(7);
+        await createRecurrence(token, {
+          frequency: repeatMode,
+          daysOfWeek: repeatMode === "weekly" ? [dt.getDay()] : [],
+          pickupTimeLocal: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`,
+          activeUntil,
+          templatePayload: {
+            pickupAddress: pickupAddress.trim(),
+            pickupLat: pickupCoords.latitude,
+            pickupLng: pickupCoords.longitude,
+            dropoffAddress: dropoffAddress.trim(),
+            dropoffLat: dropoffCoords.latitude,
+            dropoffLng: dropoffCoords.longitude,
+            vehicleType,
+            driverInstructions: instructions.trim(),
+            isShared: shareWithFriends,
+            womenOnly,
+            maxRiders: Number(maxRiders),
+          },
+        });
+        extraMsg += ` Repeating ${repeatMode} for 7 days.`;
+      }
       setConfirming(false);
-      setNotice(`Ride #${result.ride.id} scheduled! ${result.assignmentMessage}`);
+      setNotice(`Ride #${result.ride.id} scheduled! ${result.assignmentMessage}${extraMsg}`);
       setPickupAddress("");
       setPickupCoords(null);
       setDropoffAddress("");
@@ -311,6 +348,53 @@ export default function ScheduleRidePanel({ token, onScheduled, onCoordsChange }
             type="text"
             value={instructions}
           />
+
+          <div className="space-y-2 rounded-xl border border-[#eaecf0] bg-[#f8fafc] p-3 text-xs">
+            <label className="flex items-center justify-between gap-2 font-semibold text-[#101828]">
+              <span>Share with friends &amp; split fare</span>
+              <input
+                checked={shareWithFriends}
+                className="h-4 w-4 accent-[#155eef]"
+                onChange={(e) => setShareWithFriends(e.target.checked)}
+                type="checkbox"
+              />
+            </label>
+            {shareWithFriends ? (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#344054]">
+                  <input
+                    checked={womenOnly}
+                    className="h-3.5 w-3.5 accent-[#155eef]"
+                    onChange={(e) => setWomenOnly(e.target.checked)}
+                    type="checkbox"
+                  />
+                  Women-only
+                </label>
+                <select
+                  className="rounded-lg border border-[#d0d5dd] bg-white px-2 py-1 text-[11px]"
+                  onChange={(e) => setMaxRiders(Number(e.target.value))}
+                  value={maxRiders}
+                >
+                  <option value={2}>Up to 2 riders</option>
+                  <option value={3}>Up to 3 riders</option>
+                  <option value={4}>Up to 4 riders</option>
+                  <option value={6}>Up to 6 riders</option>
+                </select>
+              </div>
+            ) : null}
+            <div className="flex items-center justify-between gap-2 border-t border-[#eaecf0] pt-2">
+              <span className="font-semibold text-[#344054]">Repeat schedule</span>
+              <select
+                className="rounded-lg border border-[#d0d5dd] bg-white px-2 py-1 text-[11px]"
+                onChange={(e) => setRepeatMode(e.target.value)}
+                value={repeatMode}
+              >
+                <option value="none">One-time</option>
+                <option value="daily">Daily (7 days)</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </div>
+          </div>
 
           <button
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#155eef] py-3 text-sm font-semibold text-white active:scale-[0.99]"

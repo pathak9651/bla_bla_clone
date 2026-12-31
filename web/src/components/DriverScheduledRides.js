@@ -5,9 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   acceptScheduledRide,
   fetchScheduledRides,
+  fetchSharedRideDetails,
+  markMemberNoShow,
+  reconfirmScheduledRide,
   rejectScheduledRide,
   updateDriverAvailability,
   updateScheduledRideStatus,
+  verifyBoardingOtp,
 } from "@/lib/api";
 
 export default function DriverScheduledRides({ token }) {
@@ -15,6 +19,8 @@ export default function DriverScheduledRides({ token }) {
   const [vehicleType, setVehicleType] = useState("sedan");
   const [isAvailable, setIsAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [membersByRide, setMembersByRide] = useState({});
+  const [otpInputs, setOtpInputs] = useState({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -82,6 +88,52 @@ export default function DriverScheduledRides({ token }) {
       await updateScheduledRideStatus(token, rideId, nextStatus);
       setNotice(`Ride status updated to ${nextStatus.replace(/_/g, " ")}.`);
       await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleReconfirm(rideId) {
+    setError("");
+    setNotice("");
+    try {
+      const res = await reconfirmScheduledRide(token, rideId);
+      setNotice(res.backupAssigned ? "Ride reconfirmed! Backup driver on standby." : "Ride reconfirmed!");
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function loadStops(rideId) {
+    setError("");
+    try {
+      const details = await fetchSharedRideDetails(token, rideId);
+      setMembersByRide((prev) => ({ ...prev, [rideId]: details.members || [] }));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleVerifyOtp(rideId, memberId) {
+    setError("");
+    setNotice("");
+    try {
+      await verifyBoardingOtp(token, rideId, memberId, otpInputs[memberId] || "");
+      setNotice("Rider boarding OTP verified!");
+      await loadStops(rideId);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleNoShow(rideId, memberId) {
+    setError("");
+    setNotice("");
+    try {
+      await markMemberNoShow(token, rideId, memberId);
+      setNotice("Rider marked no-show and fare recalculated.");
+      await loadStops(rideId);
     } catch (err) {
       setError(err.message);
     }
@@ -204,13 +256,73 @@ export default function DriverScheduledRides({ token }) {
                 ) : null}
 
                 {r.status === "driver_confirmed" ? (
+                  <>
+                    {!r.driver_reconfirmed_at ? (
+                      <button
+                        className="w-full rounded-xl bg-[#067647] py-2 text-xs font-semibold text-white"
+                        onClick={() => handleReconfirm(r.id)}
+                        type="button"
+                      >
+                        Reconfirm Ride (Lock Backup Driver)
+                      </button>
+                    ) : null}
+                    <button
+                      className="w-full rounded-xl bg-[#155eef] py-2 text-xs font-semibold text-white"
+                      onClick={() => handleStatus(r.id, "driver_arriving")}
+                      type="button"
+                    >
+                      Mark Driver Arriving
+                    </button>
+                  </>
+                ) : null}
+
+                {r.is_shared ? (
                   <button
-                    className="w-full rounded-xl bg-[#155eef] py-2 text-xs font-semibold text-white"
-                    onClick={() => handleStatus(r.id, "driver_arriving")}
+                    className="w-full rounded-xl border border-[#d6e4ff] bg-[#f5f9ff] py-2 text-xs font-semibold text-[#155eef]"
+                    onClick={() => loadStops(r.id)}
                     type="button"
                   >
-                    Mark Driver Arriving
+                    View Multi-Stop Riders &amp; Verify OTPs
                   </button>
+                ) : null}
+
+                {membersByRide[r.id]?.length ? (
+                  <div className="w-full space-y-2 rounded-xl border border-[#eaecf0] bg-[#f8fafc] p-3">
+                    {membersByRide[r.id].map((m) => (
+                      <div key={m.id} className="space-y-1.5 border-b border-[#eaecf0] pb-2 text-xs last:border-b-0 last:pb-0">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold">#{m.pickup_order} {m.user_name}</span>
+                          <span className="capitalize text-[#155eef]">{m.status.replace(/_/g, " ")}</span>
+                        </div>
+                        <p className="text-[11px] text-[#475467]">{m.pickup_address} → {m.dropoff_address}</p>
+                        {["confirmed", "pending_confirm"].includes(m.status) ? (
+                          <div className="flex gap-1.5">
+                            <input
+                              className="w-24 rounded-lg border bg-white px-2 py-1 text-xs"
+                              maxLength={6}
+                              onChange={(e) => setOtpInputs((p) => ({ ...p, [m.id]: e.target.value }))}
+                              placeholder="OTP"
+                              value={otpInputs[m.id] || ""}
+                            />
+                            <button
+                              className="flex-1 rounded-lg bg-[#12b76a] py-1 text-[11px] font-semibold text-white"
+                              onClick={() => handleVerifyOtp(r.id, m.id)}
+                              type="button"
+                            >
+                              Verify OTP
+                            </button>
+                            <button
+                              className="rounded-lg bg-[#fef3f2] px-2 py-1 text-[11px] font-semibold text-[#b42318]"
+                              onClick={() => handleNoShow(r.id, m.id)}
+                              type="button"
+                            >
+                              No-show
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
                 ) : null}
 
                 {r.status === "driver_arriving" ? (

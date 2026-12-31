@@ -80,6 +80,7 @@ export default function AppShell({ token, user, onSignOut, language = "en", onLa
             activeTab={activeTab}
             onNavigate={setActiveTab}
             token={token}
+            userId={user.id}
           />
         )}
       </main>

@@ -12,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import SafetyPanel from "@/components/SafetyPanel";
 import TermsModal from "@/components/TermsModal";
 import { changePassword, fetchProfilePicture, uploadProfilePicture } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
@@ -236,6 +237,8 @@ export default function ProfileView({
 
         <TermsModal label={t.terms} />
       </div>
+
+      <SafetyPanel initialGender={user.gender} token={token} />
 
       <form
         className="space-y-3 rounded-2xl border border-[#eaecf0] bg-white p-5"

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Eye, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   approveDriverDocuments,
@@ -10,8 +10,10 @@ import {
   fetchDriverDocumentReviews,
   fetchRideAudit,
   fetchRideReports,
+  fetchSosAlerts,
   fetchUsers,
   reviewDriverDocument,
+  updateSosAlert,
 } from "@/lib/api";
 
 export default function AdminView({ token, activeTab }) {
@@ -19,6 +21,7 @@ export default function AdminView({ token, activeTab }) {
   const [users, setUsers] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [audit, setAudit] = useState([]);
+  const [sosAlerts, setSosAlerts] = useState([]);
   const [subTab, setSubTab] = useState("users");
   const [userSearch, setUserSearch] = useState("");
   const [showCreateUser, setShowCreateUser] = useState(false);
@@ -31,16 +34,18 @@ export default function AdminView({ token, activeTab }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [reportsData, usersData, docsData, auditData] = await Promise.all([
+      const [reportsData, usersData, docsData, auditData, sosData] = await Promise.all([
         fetchRideReports(token).catch(() => null),
         fetchUsers(token).catch(() => []),
         fetchDriverDocumentReviews(token).catch(() => []),
         fetchRideAudit(token).catch(() => []),
+        fetchSosAlerts(token).catch(() => []),
       ]);
       setReports(reportsData);
       setUsers(usersData || []);
       setDocuments(docsData || []);
       setAudit(auditData || []);
+      setSosAlerts(sosData || []);
     } catch (err) {
       setError(err.message);
     }
@@ -115,6 +120,18 @@ export default function AdminView({ token, activeTab }) {
     try {
       const url = await fetchDriverDocumentPreview(token, doc.id, doc.mime_type);
       setPreview({ name: doc.original_name || doc.document_type, url, mimeType: doc.mime_type });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleSosUpdate(alertId, status) {
+    setError("");
+    setNotice("");
+    try {
+      await updateSosAlert(token, alertId, status);
+      setNotice(`SOS #${alertId} ${status}.`);
+      await load();
     } catch (err) {
       setError(err.message);
     }
@@ -335,6 +352,50 @@ export default function AdminView({ token, activeTab }) {
     <div className="space-y-4">
       <h2 className="text-lg font-bold text-[#101828]">Admin Overview</h2>
       {error ? <div className="rounded-xl border border-[#fecdca] bg-[#fef3f2] p-3 text-xs text-[#b42318]">{error}</div> : null}
+      {notice ? <div className="rounded-xl border border-[#abefc6] bg-[#ecfdf3] p-3 text-xs text-[#067647]">{notice}</div> : null}
+
+      {sosAlerts.length > 0 ? (
+        <div className="space-y-2 rounded-2xl border border-[#fecdca] bg-[#fef3f2] p-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#b42318]">
+            <AlertTriangle className="h-4 w-4" />
+            SOS Alerts ({sosAlerts.filter((a) => a.status === "open").length} open)
+          </div>
+          {sosAlerts.slice(0, 5).map((alert) => (
+            <div key={alert.id} className="rounded-xl bg-white p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-[#101828]">{alert.user_name} {alert.user_phone ? `· ${alert.user_phone}` : ""}</p>
+                <span className="rounded-full bg-[#fef3f2] px-2 py-0.5 text-[10px] font-bold uppercase text-[#b42318]">
+                  {alert.status}
+                </span>
+              </div>
+              {alert.pickup_address ? (
+                <p className="mt-0.5 text-[#475467]">{alert.pickup_address} → {alert.dropoff_address}</p>
+              ) : null}
+              {alert.note ? <p className="mt-0.5 text-[#667085]">{alert.note}</p> : null}
+              {alert.status !== "resolved" ? (
+                <div className="mt-2 flex gap-2">
+                  {alert.status === "open" ? (
+                    <button
+                      className="rounded-lg bg-[#fffaeb] px-2.5 py-1 text-[11px] font-semibold text-[#b54708]"
+                      onClick={() => handleSosUpdate(alert.id, "acknowledged")}
+                      type="button"
+                    >
+                      Acknowledge
+                    </button>
+                  ) : null}
+                  <button
+                    className="rounded-lg bg-[#ecfdf3] px-2.5 py-1 text-[11px] font-semibold text-[#067647]"
+                    onClick={() => handleSosUpdate(alert.id, "resolved")}
+                    type="button"
+                  >
+                    Resolve
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {[

@@ -470,3 +470,164 @@ export async function updateDriverAvailability(token, payload) {
   });
   return parseResponse(response, "Unable to update driver availability");
 }
+
+export async function createSharedInvite(token, rideId, payload = {}) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/invite`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse(response, "Unable to create invite link");
+}
+
+export async function fetchInvitePreview(code) {
+  const response = await fetch(`${API_URL}/shared-rides/invite/${encodeURIComponent(code)}`);
+  return parseResponse(response, "Invite link is invalid or expired");
+}
+
+export async function joinSharedInvite(token, code, payload) {
+  const response = await fetch(`${API_URL}/shared-rides/invite/${encodeURIComponent(code)}/join`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse(response, "Unable to join shared ride");
+}
+
+export async function fetchSharedRideDetails(token, rideId) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to load shared ride details");
+}
+
+export async function confirmSharedMemberShare(token, rideId, memberId) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/members/${memberId}/confirm`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to confirm share");
+}
+
+export async function cancelSharedMember(token, rideId, memberId) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/members/${memberId}/cancel`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to cancel member");
+}
+
+export async function verifyBoardingOtp(token, rideId, memberId, otp) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/members/${memberId}/verify-otp`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ otp }),
+  });
+  return parseResponse(response, "OTP verification failed");
+}
+
+export async function markMemberNoShow(token, rideId, memberId) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/members/${memberId}/no-show`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to mark no-show");
+}
+
+export async function paySharedMemberShare(token, rideId, memberId, method) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/members/${memberId}/pay`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ method }),
+  });
+  return parseResponse(response, "Payment failed");
+}
+
+export async function reconfirmScheduledRide(token, rideId) {
+  const response = await fetch(`${API_URL}/shared-rides/${rideId}/reconfirm`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to reconfirm ride");
+}
+
+export async function createRecurrence(token, payload) {
+  const response = await fetch(`${API_URL}/shared-rides/recurrences`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse(response, "Unable to create recurring ride");
+}
+
+export async function updateSafetyProfile(token, gender) {
+  const response = await fetch(`${API_URL}/safety/profile`, {
+    method: "PATCH",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ gender }),
+  });
+  return parseResponse(response, "Unable to update safety profile");
+}
+
+export async function fetchEmergencyContacts(token) {
+  const response = await fetch(`${API_URL}/safety/contacts`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to load emergency contacts");
+}
+
+export async function addEmergencyContact(token, payload) {
+  const response = await fetch(`${API_URL}/safety/contacts`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse(response, "Unable to save contact");
+}
+
+export async function deleteEmergencyContact(token, contactId) {
+  const response = await fetch(`${API_URL}/safety/contacts/${contactId}`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to delete contact");
+}
+
+export async function triggerSosAlert(token, payload = {}) {
+  const response = await fetch(`${API_URL}/safety/sos`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse(response, "Unable to send SOS alert");
+}
+
+export async function fetchSosAlerts(token) {
+  const response = await fetch(`${API_URL}/safety/sos`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse(response, "Unable to load SOS alerts");
+}
+
+export async function updateSosAlert(token, alertId, status) {
+  const response = await fetch(`${API_URL}/safety/sos/${alertId}`, {
+    method: "PATCH",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  return parseResponse(response, "Unable to update SOS alert");
+}
+
+export async function createTripShareLink(token, scheduledRideId) {
+  const response = await fetch(`${API_URL}/safety/share-link`, {
+    method: "POST",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ scheduledRideId }),
+  });
+  return parseResponse(response, "Unable to create live tracking link");
+}
+
+export async function fetchTrackedTrip(trackToken) {
+  const response = await fetch(`${API_URL}/safety/track/${encodeURIComponent(trackToken)}`);
+  return parseResponse(response, "Tracking link is invalid or expired");
+}

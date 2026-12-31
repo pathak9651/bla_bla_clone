@@ -58,9 +58,12 @@ async function checkAvailability(request, response, next) {
       timezoneOffsetMinutes,
     } = request.query;
 
-    const tzOffset = Number.isFinite(Number(timezoneOffsetMinutes))
-      ? Number(timezoneOffsetMinutes)
-      : 330;
+    const tzOffset =
+      timezoneOffsetMinutes !== undefined &&
+      timezoneOffsetMinutes !== "" &&
+      Number.isFinite(Number(timezoneOffsetMinutes))
+        ? Number(timezoneOffsetMinutes)
+        : 330;
 
     let slots = [];
     if (date) {

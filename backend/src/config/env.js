@@ -26,4 +26,7 @@ module.exports = {
   scheduleSlotIntervalMinutes: Number(process.env.SCHEDULE_SLOT_INTERVAL_MINUTES || 30),
   scheduleRescheduleCutoffMinutes: Number(process.env.SCHEDULE_RESCHEDULE_CUTOFF_MINUTES || 60),
   scheduleJobIntervalSeconds: Number(process.env.SCHEDULE_JOB_INTERVAL_SECONDS || 60),
+  scheduleReconfirmMinutes: Number(process.env.SCHEDULE_RECONFIRM_MINUTES || 45),
+  scheduleReconfirmTimeoutMinutes: Number(process.env.SCHEDULE_RECONFIRM_TIMEOUT_MINUTES || 10),
+  scheduleMaxDaysShared: Number(process.env.SCHEDULE_MAX_DAYS_SHARED || 7),
 };

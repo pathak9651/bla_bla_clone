@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarClock, Clock, Phone, RefreshCw, XCircle } from "lucide-react";
+import { CalendarClock, Clock, Phone, RefreshCw, Users, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import SharedRideDetailsModal from "@/components/SharedRideDetailsModal";
 import { cancelScheduledRide, fetchScheduledRides, updateScheduledRide } from "@/lib/api";
 
 const STATUS_STYLES = {
@@ -14,11 +15,12 @@ const STATUS_STYLES = {
   cancelled: "bg-[#fef3f2] text-[#b42318]",
 };
 
-export default function MyScheduledRides({ token }) {
+export default function MyScheduledRides({ token, userId }) {
   const [scope, setScope] = useState("upcoming");
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rescheduleId, setRescheduleId] = useState(null);
+  const [sharedRideId, setSharedRideId] = useState(null);
   const [newDateTime, setNewDateTime] = useState("");
   const [newNotes, setNewNotes] = useState("");
   const [error, setError] = useState("");
@@ -118,6 +120,7 @@ export default function MyScheduledRides({ token }) {
         <div className="space-y-3">
           {rides.map((r) => {
             const canModify = ["scheduled", "driver_assigned", "driver_confirmed"].includes(r.status);
+            const isPastDue = canModify && new Date(r.scheduled_at).getTime() <= Date.now();
             return (
               <div key={r.id} className="rounded-2xl border border-[#eaecf0] bg-white p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -128,6 +131,11 @@ export default function MyScheduledRides({ token }) {
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-[#667085]">
                       <Clock className="h-3 w-3" />
                       {new Date(r.scheduled_at).toLocaleString()}
+                      {isPastDue ? (
+                        <span className="ml-1 rounded bg-[#fef3f2] px-1.5 py-0.5 text-[10px] font-semibold text-[#b42318]">
+                          Past due
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                   <span
@@ -165,7 +173,15 @@ export default function MyScheduledRides({ token }) {
                 ) : null}
 
                 {canModify ? (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      className="flex items-center justify-center gap-1 rounded-lg bg-[#e8f1ff] px-3 py-1.5 text-xs font-semibold text-[#155eef]"
+                      onClick={() => setSharedRideId(r.id)}
+                      type="button"
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                      Split / OTP / Safety
+                    </button>
                     <button
                       className="flex-1 rounded-lg border border-[#d6e4ff] bg-[#f5f9ff] py-1.5 text-xs font-semibold text-[#155eef]"
                       onClick={() => {
@@ -221,6 +237,18 @@ export default function MyScheduledRides({ token }) {
           })}
         </div>
       )}
+
+      {sharedRideId ? (
+        <SharedRideDetailsModal
+          onClose={() => {
+            setSharedRideId(null);
+            load();
+          }}
+          rideId={sharedRideId}
+          token={token}
+          userId={userId}
+        />
+      ) : null}
     </div>
   );
 }
