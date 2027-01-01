@@ -38,6 +38,15 @@ ADMIN_EMAIL=adminridego@gmail.com
 ADMIN_PASSWORD=replace-with-a-strong-password
 ```
 
+For Neon, run `neon init` from the repository root to link a project. Neon
+stores its connection variables in the root `.env.local`; the backend loads
+that file before `backend/.env`, so the linked Neon `DATABASE_URL` takes
+precedence while the other backend settings still come from `backend/.env`.
+The generated `.env.local` is local-only and must not be committed. The initial
+link uses the project's default branch, which may be production; create and
+select a development branch before using the app for development if production
+data should not be used.
+
 Set `frontend/.env` to an address reachable from the device:
 
 ```dotenv

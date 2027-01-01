@@ -1,6 +1,8 @@
 const dotenv = require("dotenv");
+const path = require("node:path");
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, "../../../.env.local") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 function envValue(name, fallback = "") {
   return (process.env[name] || fallback).trim();
