@@ -43,7 +43,8 @@ export default function AdminView({ token, activeTab }) {
       ]);
       setReports(reportsData);
       setUsers(usersData || []);
-      setDocuments(docsData || []);
+      // Drivers without uploads come back as a row with a null document id.
+      setDocuments((docsData || []).filter((doc) => doc.id));
       setAudit(auditData || []);
       setSosAlerts(sosData || []);
     } catch (err) {
@@ -273,7 +274,7 @@ export default function AdminView({ token, activeTab }) {
                 <div key={doc.id} className="rounded-2xl border border-[#eaecf0] bg-white p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-[#101828]">{doc.driver_name || `Driver #${doc.driver_id}`}</p>
+                      <p className="text-sm font-semibold text-[#101828]">{doc.name || `Driver #${doc.driver_id}`}</p>
                       <p className="text-xs capitalize text-[#667085]">{doc.document_type.replace(/_/g, " ")}</p>
                     </div>
                     <span className="rounded-full bg-[#e8f1ff] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#155eef]">
