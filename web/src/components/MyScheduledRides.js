@@ -3,6 +3,7 @@
 import { CalendarClock, Clock, Phone, RefreshCw, Users, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import SharedRideDetailsModal from "@/components/SharedRideDetailsModal";
+import usePersistedState from "@/lib/usePersistedState";
 import { cancelScheduledRide, fetchScheduledRides, updateScheduledRide } from "@/lib/api";
 
 const STATUS_STYLES = {
@@ -16,7 +17,7 @@ const STATUS_STYLES = {
 };
 
 export default function MyScheduledRides({ token, userId }) {
-  const [scope, setScope] = useState("upcoming");
+  const [scope, setScope] = usePersistedState("ridego.scheduled.scope", "upcoming");
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rescheduleId, setRescheduleId] = useState(null);

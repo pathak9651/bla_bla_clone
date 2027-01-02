@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Eye, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import usePersistedState from "@/lib/usePersistedState";
 import {
   approveDriverDocuments,
   createUser,
@@ -22,8 +23,8 @@ export default function AdminView({ token, activeTab }) {
   const [documents, setDocuments] = useState([]);
   const [audit, setAudit] = useState([]);
   const [sosAlerts, setSosAlerts] = useState([]);
-  const [subTab, setSubTab] = useState("users");
-  const [userSearch, setUserSearch] = useState("");
+  const [subTab, setSubTab] = usePersistedState("ridego.admin.subTab", "users");
+  const [userSearch, setUserSearch] = usePersistedState("ridego.admin.userSearch", "");
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [newUser, setNewUser] = useState({ name: "", email: "", password: "" });
   const [rejectionReasons, setRejectionReasons] = useState({});

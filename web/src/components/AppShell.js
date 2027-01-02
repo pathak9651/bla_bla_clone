@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, Car, Home, MessageCircle, User, Users } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import AdminView from "@/components/AdminView";
 import DriverView from "@/components/DriverView";
 import InstallPrompt from "@/components/InstallPrompt";
@@ -15,6 +15,100 @@ export default function AppShell({ token, user, onSignOut, language = "en", onLa
   const [activeTab, setActiveTab] = useState("home");
   const [unreadCount, setUnreadCount] = useState(0);
   const t = useTranslation(language);
+
+  const navigateToTab = useCallback(
+    (nextTab) => {
+      if (nextTab === activeTab) {
+        return;
+      }
+      setActiveTab(nextTab);
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(`ridego.tab.${user.id}`, nextTab);
+        } catch (_error) {
+          // Ignore storage errors.
+        }
+        window.history.pushState({ ridegoTab: nextTab }, "", `#${nextTab}`);
+      }
+    },
+    [activeTab, user.id]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return undefined;
+    }
+
+    const validTabs =
+      user.role === "admin"
+        ? ["home", "users", "messages", "notifications", "profile"]
+        : ["home", "rides", "messages", "notifications", "profile"];
+
+    const hashTab = window.location.hash.replace("#", "");
+    let storedTab = "";
+    try {
+      storedTab = window.sessionStorage.getItem(`ridego.tab.${user.id}`) || "";
+    } catch (_error) {
+      // Ignore storage errors.
+    }
+    const initialTab = validTabs.includes(hashTab)
+      ? hashTab
+      : validTabs.includes(storedTab)
+        ? storedTab
+        : "home";
+    setActiveTab(initialTab);
+    try {
+      window.sessionStorage.setItem(`ridego.tab.${user.id}`, initialTab);
+    } catch (_error) {
+      // Ignore storage errors.
+    }
+    window.history.replaceState({ ridegoGuard: true, ridegoTab: "home" }, "", "#home");
+    if (initialTab !== "home") {
+      window.history.pushState({ ridegoTab: initialTab }, "", `#${initialTab}`);
+    } else {
+      window.history.pushState({ ridegoTab: "home" }, "", "#home");
+    }
+
+    function handlePopState(event) {
+      if (event.state?.ridegoOverlay) {
+        return;
+      }
+      const stateTab = event.state?.ridegoTab;
+      if (event.state?.ridegoGuard) {
+        setActiveTab("home");
+        try {
+          window.sessionStorage.setItem(`ridego.tab.${user.id}`, "home");
+        } catch (_error) {
+          // Ignore storage errors.
+        }
+        window.history.pushState({ ridegoTab: "home" }, "", "#home");
+        return;
+      }
+      if (stateTab && validTabs.includes(stateTab)) {
+        setActiveTab(stateTab);
+        try {
+          window.sessionStorage.setItem(`ridego.tab.${user.id}`, stateTab);
+        } catch (_error) {
+          // Ignore storage errors.
+        }
+        return;
+      }
+      const nextHash = window.location.hash.replace("#", "");
+      if (nextHash && validTabs.includes(nextHash)) {
+        setActiveTab(nextHash);
+        try {
+          window.sessionStorage.setItem(`ridego.tab.${user.id}`, nextHash);
+        } catch (_error) {
+          // Ignore storage errors.
+        }
+      } else {
+        setActiveTab("home");
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [user.role, user.id]);
 
   const tabs =
     user.role === "admin"
@@ -54,9 +148,11 @@ export default function AppShell({ token, user, onSignOut, language = "en", onLa
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-2xl">
-        <InstallPrompt />
-      </div>
+      {user.role !== "admin" ? (
+        <div className="mx-auto w-full max-w-2xl">
+          <InstallPrompt />
+        </div>
+      ) : null}
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-24 pt-4">
         {activeTab === "messages" ? (
@@ -78,7 +174,7 @@ export default function AppShell({ token, user, onSignOut, language = "en", onLa
         ) : (
           <PassengerView
             activeTab={activeTab}
-            onNavigate={setActiveTab}
+            onNavigate={navigateToTab}
             token={token}
             userId={user.id}
           />
@@ -92,7 +188,7 @@ export default function AppShell({ token, user, onSignOut, language = "en", onLa
             return (
               <button
                 key={id}
-                onClick={() => setActiveTab(id)}
+                onClick={() => navigateToTab(id)}
                 className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${
                   active ? "text-[#155eef]" : "text-[#667085]"
                 }`}

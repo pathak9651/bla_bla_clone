@@ -1,9 +1,21 @@
 "use client";
 
-import { Car, CheckCircle2, FileUp, PlusCircle, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  Car,
+  CheckCircle2,
+  Clock,
+  FileUp,
+  ImageDown,
+  Pencil,
+  PlusCircle,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import DriverScheduledRides from "@/components/DriverScheduledRides";
 import LocationInput from "@/components/LocationInput";
+import usePersistedState from "@/lib/usePersistedState";
 import {
   confirmBooking,
   createRide,
@@ -13,6 +25,15 @@ import {
   fetchDriverVerification,
   uploadDriverProfile,
 } from "@/lib/api";
+import { CAR_CATALOG, CAR_NAMES, COMMON_CITIES } from "@/lib/cars";
+import { compressImageTo30KB, formatFileSize } from "@/lib/imageCompress";
+
+const DOC_TYPES = [
+  { key: "profile_image", label: "Profile Photo", accept: "image/jpeg,image/png,image/webp" },
+  { key: "driving_license", label: "Driving Licence", accept: "image/jpeg,image/png,image/webp,application/pdf" },
+  { key: "vehicle_document", label: "Vehicle Document (RC)", accept: "image/jpeg,image/png,image/webp,application/pdf" },
+  { key: "insurance_document", label: "Insurance Document", accept: "image/jpeg,image/png,image/webp,application/pdf" },
+];
 
 export default function DriverView({ token, user, activeTab }) {
   const [rides, setRides] = useState([]);
@@ -20,10 +41,13 @@ export default function DriverView({ token, user, activeTab }) {
   const [verification, setVerification] = useState(null);
   const [driverProfile, setDriverProfile] = useState(null);
   const [lockSeats, setLockSeats] = useState({});
-  const [ridesSubTab, setRidesSubTab] = useState("scheduled");
+  const [ridesSubTab, setRidesSubTab] = usePersistedState("ridego.driver.ridesSubTab", "scheduled");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [compressingKey, setCompressingKey] = useState(null);
+  const [editingDocs, setEditingDocs] = useState(false);
 
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
@@ -31,8 +55,10 @@ export default function DriverView({ token, user, activeTab }) {
   const [availableSeats, setAvailableSeats] = useState("3");
   const [price, setPrice] = useState("250");
 
-  const [vehicleMake, setVehicleMake] = useState("");
-  const [vehicleModel, setVehicleModel] = useState("");
+  const [selectedCarName, setSelectedCarName] = useState("");
+  const [customCarName, setCustomCarName] = useState("");
+  const [selectedCarModel, setSelectedCarModel] = useState("");
+  const [customCarModel, setCustomCarModel] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
@@ -42,6 +68,7 @@ export default function DriverView({ token, user, activeTab }) {
     vehicle_document: null,
     insurance_document: null,
   });
+  const [fileStats, setFileStats] = useState({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -58,8 +85,26 @@ export default function DriverView({ token, user, activeTab }) {
       setVerification(verifyData);
       setDriverProfile(profileData);
       if (profileData?.profile) {
-        setVehicleMake((p) => p || profileData.profile.vehicle_make || "");
-        setVehicleModel((p) => p || profileData.profile.vehicle_model || "");
+        const make = profileData.profile.vehicle_make || "";
+        const model = profileData.profile.vehicle_model || "";
+        if (make) {
+          if (CAR_CATALOG[make]) {
+            setSelectedCarName((p) => p || make);
+            if (model) {
+              if (CAR_CATALOG[make].includes(model)) {
+                setSelectedCarModel((p) => p || model);
+              } else {
+                setSelectedCarModel((p) => p || "Other");
+                setCustomCarModel((p) => p || model);
+              }
+            }
+          } else {
+            setSelectedCarName((p) => p || "Other");
+            setCustomCarName((p) => p || make);
+            setSelectedCarModel((p) => p || "Other");
+            setCustomCarModel((p) => p || model);
+          }
+        }
         setVehicleNumber((p) => p || profileData.profile.vehicle_number || "");
         setAddress((p) => p || profileData.profile.address || "");
         setCity((p) => p || profileData.profile.city || "");
@@ -74,6 +119,60 @@ export default function DriverView({ token, user, activeTab }) {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const docsList = driverProfile?.documents || [];
+  const allDocsSubmitted =
+    docsList.length > 0 &&
+    DOC_TYPES.every(({ key }) => {
+      const doc = docsList.find((d) => d.document_type === key);
+      return doc && (doc.status === "pending" || doc.status === "approved");
+    });
+  const hasRejectedDoc = docsList.some((d) => d.status === "rejected");
+  const showUploadForm = !allDocsSubmitted || hasRejectedDoc || editingDocs;
+
+  const availableModels =
+    selectedCarName && selectedCarName !== "Other"
+      ? [...(CAR_CATALOG[selectedCarName] || []), "Other"]
+      : ["Other"];
+
+  const effectiveCarName =
+    selectedCarName === "Other" ? customCarName.trim() : selectedCarName.trim();
+  const effectiveCarModel =
+    selectedCarModel === "Other" || selectedCarName === "Other"
+      ? customCarModel.trim()
+      : selectedCarModel.trim();
+
+  async function handleFileSelect(key, rawFile) {
+    if (!rawFile) {
+      setFiles((prev) => ({ ...prev, [key]: null }));
+      setFileStats((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+
+    setError("");
+    setCompressingKey(key);
+    try {
+      const result = await compressImageTo30KB(rawFile);
+      setFiles((prev) => ({ ...prev, [key]: result.file }));
+      setFileStats((prev) => ({
+        ...prev,
+        [key]: {
+          original: formatFileSize(result.originalSizeBytes),
+          compressed: formatFileSize(result.compressedSizeBytes),
+          wasCompressed: result.wasCompressed,
+          name: result.file.name,
+        },
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCompressingKey(null);
+    }
+  }
 
   async function handlePublishRide(event) {
     event.preventDefault();
@@ -118,16 +217,48 @@ export default function DriverView({ token, user, activeTab }) {
     event.preventDefault();
     setError("");
     setNotice("");
+
+    if (!effectiveCarName || !effectiveCarModel || !vehicleNumber.trim() || !address.trim() || !city.trim()) {
+      setError("Please select car name, model, enter vehicle number, address, and city.");
+      return;
+    }
+
+    const missingKeys = DOC_TYPES.filter(({ key }) => {
+      const existing = docsList.find((d) => d.document_type === key);
+      return !files[key] && (!existing || existing.status === "missing");
+    });
+    if (missingKeys.length > 0) {
+      setError(`Please upload: ${missingKeys.map((m) => m.label).join(", ")}`);
+      return;
+    }
+
+    setUploading(true);
     try {
       await uploadDriverProfile(
         token,
-        { vehicleMake, vehicleModel, vehicleNumber, address, city },
+        {
+          vehicleMake: effectiveCarName,
+          vehicleModel: effectiveCarModel,
+          vehicleNumber: vehicleNumber.trim().toUpperCase(),
+          address: address.trim(),
+          city: city.trim(),
+        },
         files
       );
-      setNotice("Driver documents submitted for admin review.");
+      setFiles({
+        profile_image: null,
+        driving_license: null,
+        vehicle_document: null,
+        insurance_document: null,
+      });
+      setFileStats({});
+      setEditingDocs(false);
+      setNotice("Documents uploaded (images compressed to ≤ 30 KB) and sent for admin review!");
       await loadData();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -160,7 +291,7 @@ export default function DriverView({ token, user, activeTab }) {
         <>
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-[#101828]">My Rides & Requests</h2>
+            <h2 className="text-lg font-bold text-[#101828]">My Rides &amp; Requests</h2>
             <p className="text-xs text-[#667085]">Confirm passenger seats and manage trips</p>
           </div>
           <button
@@ -217,7 +348,7 @@ export default function DriverView({ token, user, activeTab }) {
                       type="button"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Confirm & lock seats
+                      Confirm &amp; lock seats
                     </button>
                   </div>
                 ) : null}
@@ -281,7 +412,9 @@ export default function DriverView({ token, user, activeTab }) {
             <p className="text-xs text-[#475467]">
               {user.driver_approved
                 ? `Verification score: ${score}% (40% approval + docs + reviews)`
-                : "Submit all 4 required documents below for admin approval."}
+                : allDocsSubmitted
+                  ? "All 4 documents uploaded! Waiting for admin verification."
+                  : "Submit all 4 required documents below for admin approval."}
             </p>
           </div>
         </div>
@@ -304,7 +437,7 @@ export default function DriverView({ token, user, activeTab }) {
             <PlusCircle className="h-4 w-4 text-[#155eef]" />
             Publish a ride
           </div>
-          <LocationInput onChange={setOrigin} placeholder="Origin (e.g. Delhi)" value={origin} />
+          <LocationInput enableGps onChange={setOrigin} placeholder="Origin (e.g. Delhi)" value={origin} />
           <LocationInput iconColor="text-[#12b76a]" onChange={setDestination} placeholder="Destination (e.g. Noida)" value={destination} />
           <input
             className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3.5 py-2.5 text-sm outline-none focus:border-[#155eef] focus:bg-white"
@@ -340,55 +473,261 @@ export default function DriverView({ token, user, activeTab }) {
         </form>
       ) : null}
 
-      <form className="space-y-3 rounded-2xl border border-[#eaecf0] bg-white p-4" onSubmit={handleUploadDocs}>
-        <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
-          <FileUp className="h-4 w-4 text-[#155eef]" />
-          Driver Documents & Vehicle Details
-        </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <input className="rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm" onChange={(e) => setVehicleMake(e.target.value)} placeholder="Vehicle make" value={vehicleMake} />
-          <input className="rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm" onChange={(e) => setVehicleModel(e.target.value)} placeholder="Vehicle model" value={vehicleModel} />
-          <input className="rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm" onChange={(e) => setVehicleNumber(e.target.value)} placeholder="Vehicle number" value={vehicleNumber} />
-          <input className="rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm" onChange={(e) => setCity(e.target.value)} placeholder="City" value={city} />
-        </div>
-        <input className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm" onChange={(e) => setAddress(e.target.value)} placeholder="Address" value={address} />
+      {!showUploadForm ? (
+        <div className="space-y-3 rounded-2xl border border-[#eaecf0] bg-white p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
+              <CheckCircle2 className="h-4 w-4 text-[#12b76a]" />
+              Documents Submitted
+            </div>
+            <button
+              className="flex items-center gap-1 rounded-lg bg-[#e8f1ff] px-2.5 py-1.5 text-xs font-semibold text-[#155eef]"
+              onClick={() => setEditingDocs(true)}
+              type="button"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Update
+            </button>
+          </div>
 
-        {[
-          { key: "profile_image", label: "Profile Photo" },
-          { key: "driving_license", label: "Driving Licence" },
-          { key: "vehicle_document", label: "Vehicle Document (RC)" },
-          { key: "insurance_document", label: "Insurance Document" },
-        ].map(({ key, label }) => {
-          const existing = driverProfile?.documents?.find((d) => d.document_type === key);
-          return (
-            <div key={key} className="rounded-xl border border-[#eaecf0] bg-[#f8fafc] p-3">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#344054]">{label}</span>
-                {existing ? (
-                  <span className="text-[11px] font-semibold capitalize text-[#155eef]">{existing.status}</span>
-                ) : null}
-              </div>
-              {existing?.rejection_reason ? (
-                <p className="mb-1.5 text-[11px] text-[#b42318]">Reason: {existing.rejection_reason}</p>
+          {driverProfile?.profile?.vehicle_make ? (
+            <div className="rounded-xl border border-[#d6e4ff] bg-[#f5f9ff] p-3 text-xs text-[#344054]">
+              <p className="font-bold text-[#101828]">
+                {driverProfile.profile.vehicle_make} {driverProfile.profile.vehicle_model} · {driverProfile.profile.vehicle_number}
+              </p>
+              <p className="mt-0.5 text-[#475467]">
+                {driverProfile.profile.address}, {driverProfile.profile.city}
+              </p>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            {DOC_TYPES.map(({ key, label }) => {
+              const doc = docsList.find((d) => d.document_type === key);
+              const status = doc?.status || "pending";
+              return (
+                <div
+                  key={key}
+                  className="flex items-center justify-between rounded-xl border border-[#eaecf0] bg-[#f8fafc] px-3 py-2.5 text-xs"
+                >
+                  <span className="font-semibold text-[#101828]">{label}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                      status === "approved"
+                        ? "bg-[#ecfdf3] text-[#067647]"
+                        : status === "rejected"
+                          ? "bg-[#fef3f2] text-[#b42318]"
+                          : "bg-[#fffaeb] text-[#b54708]"
+                    }`}
+                  >
+                    {status === "approved" ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : status === "rejected" ? (
+                      <XCircle className="h-3 w-3" />
+                    ) : (
+                      <Clock className="h-3 w-3" />
+                    )}
+                    {status === "pending" ? "Pending review" : status}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <form className="space-y-3 rounded-2xl border border-[#eaecf0] bg-white p-4" onSubmit={handleUploadDocs}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
+              <FileUp className="h-4 w-4 text-[#155eef]" />
+              Driver Documents &amp; Car Details
+            </div>
+            {allDocsSubmitted && !hasRejectedDoc ? (
+              <button
+                className="text-xs font-semibold text-[#667085]"
+                onClick={() => setEditingDocs(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-[#d6e4ff] bg-[#e8f1ff] p-3 text-xs text-[#101828]">
+            <ImageDown className="mt-0.5 h-4 w-4 shrink-0 text-[#155eef]" />
+            <div>
+              <p className="font-semibold">Image size limit: ≤ 30 KB (auto-compressed)</p>
+              <p className="text-[11px] text-[#475467]">
+                Accepted: JPG, PNG, WebP (max 8 MB input, compressed to ≤ 30 KB automatically) or PDF (max 8 MB).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#344054]">Car name</label>
+              <select
+                className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2.5 text-sm outline-none focus:border-[#155eef] focus:bg-white"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedCarName(val);
+                  setSelectedCarModel("");
+                  setCustomCarModel("");
+                }}
+                value={selectedCarName}
+              >
+                <option value="">Select car name</option>
+                {CAR_NAMES.map((brand) => (
+                  <option key={brand} value={brand}>
+                    {brand}
+                  </option>
+                ))}
+              </select>
+              {selectedCarName === "Other" ? (
+                <input
+                  className="mt-2 w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm outline-none focus:border-[#155eef] focus:bg-white"
+                  onChange={(e) => setCustomCarName(e.target.value)}
+                  placeholder="Enter car name"
+                  type="text"
+                  value={customCarName}
+                />
               ) : null}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#344054]">Car model</label>
+              {selectedCarName === "Other" ? (
+                <input
+                  className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2.5 text-sm outline-none focus:border-[#155eef] focus:bg-white"
+                  onChange={(e) => setCustomCarModel(e.target.value)}
+                  placeholder="Enter car model"
+                  type="text"
+                  value={customCarModel}
+                />
+              ) : (
+                <>
+                  <select
+                    className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2.5 text-sm outline-none focus:border-[#155eef] focus:bg-white disabled:opacity-60"
+                    disabled={!selectedCarName}
+                    onChange={(e) => setSelectedCarModel(e.target.value)}
+                    value={selectedCarModel}
+                  >
+                    <option value="">Select model</option>
+                    {availableModels.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedCarModel === "Other" ? (
+                    <input
+                      className="mt-2 w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2 text-sm outline-none focus:border-[#155eef] focus:bg-white"
+                      onChange={(e) => setCustomCarModel(e.target.value)}
+                      placeholder="Enter model name"
+                      type="text"
+                      value={customCarModel}
+                    />
+                  ) : null}
+                </>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#344054]">Vehicle number</label>
               <input
-                accept="image/jpeg,image/png,application/pdf"
-                className="w-full text-xs text-[#667085]"
-                onChange={(e) => setFiles((p) => ({ ...p, [key]: e.target.files?.[0] || null }))}
-                type="file"
+                className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2.5 text-sm uppercase outline-none focus:border-[#155eef] focus:bg-white"
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+                placeholder="DL 01 AB 1234"
+                type="text"
+                value={vehicleNumber}
               />
             </div>
-          );
-        })}
 
-        <button
-          className="w-full rounded-xl bg-[#155eef] py-2.5 text-sm font-semibold text-white"
-          disabled={loading}
-          type="submit"
-        >
-          Submit documents
-        </button>
-      </form>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#344054]">City</label>
+              <input
+                className="w-full rounded-xl border border-[#d0d5dd] bg-[#f8fafc] px-3 py-2.5 text-sm outline-none focus:border-[#155eef] focus:bg-white"
+                list="ridego-common-cities"
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Select or type city"
+                type="text"
+                value={city}
+              />
+              <datalist id="ridego-common-cities">
+                {COMMON_CITIES.map((item) => (
+                  <option key={item} value={item} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#344054]">
+              Address (search dropdown or tap GPS icon)
+            </label>
+            <LocationInput
+              enableGps
+              onChange={setAddress}
+              onSelectLocation={(loc) => {
+                if (loc?.city) {
+                  setCity(loc.city);
+                }
+              }}
+              placeholder="Search address or tap locate icon"
+              value={address}
+            />
+          </div>
+
+          {DOC_TYPES.map(({ key, label, accept }) => {
+            const existing = docsList.find((d) => d.document_type === key);
+            const stat = fileStats[key];
+            return (
+              <div key={key} className="rounded-xl border border-[#eaecf0] bg-[#f8fafc] p-3">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#344054]">{label}</span>
+                  <span className="text-[10px] font-medium text-[#667085]">
+                    {existing && existing.status !== "missing" ? (
+                      <span className="capitalize text-[#155eef]">{existing.status}</span>
+                    ) : key === "profile_image" ? (
+                      "JPG/PNG • ≤ 30 KB"
+                    ) : (
+                      "Image ≤ 30 KB / PDF ≤ 8 MB"
+                    )}
+                  </span>
+                </div>
+                {existing?.rejection_reason ? (
+                  <p className="mb-1.5 text-[11px] font-medium text-[#b42318]">
+                    Rejected: {existing.rejection_reason}
+                  </p>
+                ) : null}
+                <input
+                  accept={accept}
+                  className="w-full text-xs text-[#667085]"
+                  disabled={compressingKey === key || uploading}
+                  onChange={(e) => handleFileSelect(key, e.target.files?.[0] || null)}
+                  type="file"
+                />
+                {compressingKey === key ? (
+                  <p className="mt-1 text-[11px] text-[#155eef]">Compressing image to ≤ 30 KB...</p>
+                ) : stat ? (
+                  <p className="mt-1 text-[11px] font-medium text-[#067647]">
+                    {stat.wasCompressed
+                      ? `Compressed: ${stat.original} → ${stat.compressed}`
+                      : `Ready: ${stat.compressed}`}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+
+          <button
+            className="w-full rounded-xl bg-[#155eef] py-3 text-sm font-semibold text-white disabled:opacity-60"
+            disabled={loading || uploading || Boolean(compressingKey)}
+            type="submit"
+          >
+            {uploading ? "Uploading documents..." : "Submit documents"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

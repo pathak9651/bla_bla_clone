@@ -2,6 +2,7 @@
 
 import { ChevronRight, FileText, X } from "lucide-react";
 import { useState } from "react";
+import useBackClose from "@/lib/useBackClose";
 
 const TERMS_SECTIONS = [
   {
@@ -36,6 +37,8 @@ const TERMS_SECTIONS = [
 
 export default function TermsModal({ label = "Terms and conditions" }) {
   const [open, setOpen] = useState(false);
+
+  useBackClose(open, () => setOpen(false), "terms-modal");
 
   return (
     <>

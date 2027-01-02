@@ -19,6 +19,7 @@ import LocationInput from "@/components/LocationInput";
 import MapPreview from "@/components/MapPreview";
 import MyScheduledRides from "@/components/MyScheduledRides";
 import ScheduleRidePanel from "@/components/ScheduleRidePanel";
+import usePersistedState from "@/lib/usePersistedState";
 import {
   bookRide,
   cancelBooking,
@@ -51,8 +52,8 @@ export default function PassengerView({ token, userId, activeTab, onNavigate }) 
   const [routeOrigin, setRouteOrigin] = useState("");
   const [routeDestination, setRouteDestination] = useState("");
   const [routeDate, setRouteDate] = useState("");
-  const [bookingMode, setBookingMode] = useState("now");
-  const [ridesSubTab, setRidesSubTab] = useState("booked");
+  const [bookingMode, setBookingMode] = usePersistedState("ridego.passenger.bookingMode", "now");
+  const [ridesSubTab, setRidesSubTab] = usePersistedState("ridego.passenger.ridesSubTab", "booked");
 
   const search = useCallback(async () => {
     setLoading(true);
@@ -116,13 +117,16 @@ export default function PassengerView({ token, userId, activeTab, onNavigate }) 
     setRouteDate(toLocalDateTimeInput(next));
   }
 
-  async function handleBook(rideId) {
+  async function handleBook(ride) {
     setError("");
     setNotice("");
-    const count = Number(bookingSeats[rideId] || 1);
+    const maxSeats = Math.max(Number(ride.available_seats) || 1, 1);
+    const rawCount = Number(bookingSeats[ride.id] ?? 1);
+    const count = Math.min(Math.max(Number.isInteger(rawCount) ? rawCount : 1, 1), maxSeats);
     try {
-      await bookRide(token, rideId, count);
-      setNotice("Booking request sent to the driver.");
+      await bookRide(token, ride.id, count);
+      setNotice(`Booking request sent for ${count} seat${count === 1 ? "" : "s"}.`);
+      setBookingSeats((prev) => ({ ...prev, [ride.id]: 1 }));
       await search();
     } catch (err) {
       setError(err.message);
@@ -517,22 +521,61 @@ export default function PassengerView({ token, userId, activeTab, onNavigate }) 
                 <p className="shrink-0 text-base font-bold text-[#155eef]">₹{ride.price}</p>
               </div>
               <div className="mt-3 flex items-center gap-2">
-                <input
-                  aria-label="Seats to book"
-                  className="w-16 rounded-lg border border-[#d0d5dd] bg-[#f8fafc] px-2.5 py-2 text-center text-xs font-semibold"
-                  max={ride.available_seats}
-                  min={1}
-                  onChange={(e) => setBookingSeats((p) => ({ ...p, [ride.id]: e.target.value }))}
-                  type="number"
-                  value={bookingSeats[ride.id] || 1}
-                />
-                <button
-                  className="flex-1 rounded-xl bg-[#155eef] py-2 text-xs font-semibold text-white active:scale-[0.99]"
-                  onClick={() => handleBook(ride.id)}
-                  type="button"
-                >
-                  Request booking
-                </button>
+                {(() => {
+                  const maxSeats = Math.max(Number(ride.available_seats) || 1, 1);
+                  const selectedSeats = Math.min(
+                    Math.max(Number(bookingSeats[ride.id] ?? 1), 1),
+                    maxSeats
+                  );
+                  const totalPrice = Number(ride.price) * selectedSeats;
+                  return (
+                    <>
+                      <div className="flex items-center overflow-hidden rounded-xl border border-[#d0d5dd] bg-[#f8fafc]">
+                        <button
+                          aria-label="Decrease seats"
+                          className="flex h-9 w-9 items-center justify-center text-base font-bold text-[#344054] transition hover:bg-[#e8f1ff] hover:text-[#155eef] disabled:opacity-40"
+                          disabled={selectedSeats <= 1}
+                          onClick={() =>
+                            setBookingSeats((prev) => ({
+                              ...prev,
+                              [ride.id]: Math.max(selectedSeats - 1, 1),
+                            }))
+                          }
+                          type="button"
+                        >
+                          −
+                        </button>
+                        <span
+                          aria-label="Selected seats"
+                          className="min-w-[2rem] px-1 text-center text-xs font-bold text-[#101828]"
+                        >
+                          {selectedSeats}
+                        </span>
+                        <button
+                          aria-label="Increase seats"
+                          className="flex h-9 w-9 items-center justify-center text-base font-bold text-[#344054] transition hover:bg-[#e8f1ff] hover:text-[#155eef] disabled:opacity-40"
+                          disabled={selectedSeats >= maxSeats}
+                          onClick={() =>
+                            setBookingSeats((prev) => ({
+                              ...prev,
+                              [ride.id]: Math.min(selectedSeats + 1, maxSeats),
+                            }))
+                          }
+                          type="button"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        className="flex-1 rounded-xl bg-[#155eef] py-2.5 text-xs font-semibold text-white active:scale-[0.99]"
+                        onClick={() => handleBook(ride)}
+                        type="button"
+                      >
+                        Request booking {selectedSeats > 1 ? `(₹${totalPrice})` : ""}
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           ))

@@ -9,5 +9,6 @@ coverage/
 out/
 *.log
 *.sqlite
+.DS_Store
 
 .neon

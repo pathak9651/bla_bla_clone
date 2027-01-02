@@ -17,9 +17,11 @@ import {
   sendSupportMessage,
 } from "@/lib/api";
 import { SOCKET_URL } from "@/lib/config";
+import useBackClose from "@/lib/useBackClose";
+import usePersistedState from "@/lib/usePersistedState";
 
 export default function MessagesView({ token, user }) {
-  const [channel, setChannel] = useState("bookings");
+  const [channel, setChannel] = usePersistedState("ridego.messages.channel", "bookings");
   const [bookings, setBookings] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [discoveries, setDiscoveries] = useState([]);
@@ -31,6 +33,8 @@ export default function MessagesView({ token, user }) {
   const [sending, setSending] = useState(false);
   const socketRef = useRef(null);
   const endRef = useRef(null);
+
+  useBackClose(Boolean(active), () => setActive(null), "chat-thread");
 
   const loadLists = useCallback(async () => {
     setError("");

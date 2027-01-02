@@ -10,6 +10,7 @@ import {
   paySharedMemberShare,
   triggerSosAlert,
 } from "@/lib/api";
+import useBackClose from "@/lib/useBackClose";
 
 export default function SharedRideDetailsModal({ token, rideId, userId, onClose }) {
   const [data, setData] = useState(null);
@@ -18,6 +19,8 @@ export default function SharedRideDetailsModal({ token, rideId, userId, onClose 
   const [payMethod, setPayMethod] = useState("upi");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useBackClose(true, onClose, "shared-ride-modal");
 
   const load = useCallback(async () => {
     setError("");

@@ -4,6 +4,7 @@ import {
   Bell,
   Camera,
   ChevronRight,
+  Download,
   KeyRound,
   Languages,
   LogOut,
@@ -12,10 +13,12 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { usePwaInstall } from "@/components/InstallPrompt";
 import SafetyPanel from "@/components/SafetyPanel";
 import TermsModal from "@/components/TermsModal";
 import { changePassword, fetchProfilePicture, uploadProfilePicture } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
+import { compressImageTo30KB, formatFileSize } from "@/lib/imageCompress";
 
 const DEFAULT_PREFS = {
   notificationsEnabled: true,
@@ -30,6 +33,7 @@ export default function ProfileView({
   onLanguageChange,
 }) {
   const t = useTranslation(language);
+  const { canPrompt, isInstalled, triggerInstall } = usePwaInstall();
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
@@ -86,12 +90,15 @@ export default function ProfileView({
     setMessage("");
     setUploading(true);
     try {
-      await uploadProfilePicture(token, file);
+      const compressed = await compressImageTo30KB(file);
+      await uploadProfilePicture(token, compressed.file);
       const data = await fetchProfilePicture(token);
       if (data?.base64) {
         setAvatarUrl(`data:${data.mimeType || "image/jpeg"};base64,${data.base64}`);
       }
-      setMessage("Profile picture updated.");
+      setMessage(
+        `Profile picture updated (${formatFileSize(compressed.originalSizeBytes)} → ${formatFileSize(compressed.compressedSizeBytes)}).`
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -236,6 +243,27 @@ export default function ProfileView({
         </button>
 
         <TermsModal label={t.terms} />
+
+        {!isInstalled && user.role !== "admin" ? (
+          <button
+            className="flex w-full items-center justify-between border-t border-[#eaecf0] py-3 text-left"
+            onClick={async () => {
+              const outcome = await triggerInstall();
+              if (outcome === "manual") {
+                setMessage("Open browser menu (⋮) → Install app / Add to Home screen to install RideGo.");
+              }
+            }}
+            type="button"
+          >
+            <div className="flex items-center gap-3">
+              <Download className="h-5 w-5 text-[#155eef]" />
+              <span className="text-sm font-medium text-[#101828]">
+                {canPrompt ? "Install RideGo App" : "Add RideGo to Home Screen"}
+              </span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-[#98a2b3]" />
+          </button>
+        ) : null}
       </div>
 
       <SafetyPanel initialGender={user.gender} token={token} />
